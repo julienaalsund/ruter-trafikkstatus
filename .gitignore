@@ -1,0 +1,5 @@
+__pycache__/
+*.pyc
+.env
+# skisser og inspirasjonsbilder trengs ikke for å kjøre siden
+*.png

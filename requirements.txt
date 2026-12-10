@@ -1,0 +1,1 @@
+# Ingen avhengigheter: server.py bruker bare Pythons standardbibliotek.

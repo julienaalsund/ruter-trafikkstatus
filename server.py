@@ -1,0 +1,848 @@
+"""
+Trafikkstatus-dashbord – henter sanntidsdata for Ruter fra Entur hvert minutt.
+
+Start:  python server.py
+Åpne:   http://localhost:8000
+
+På nett (f.eks. Render) styres serveren med miljøvariabler:
+  PORT                 porten tjenesten skal lytte på (settes av Render). Når den er satt, lyttes det på alle adresser.
+  DASHBOARD_PASSWORD   passord for siden (nettleserens innloggingsvindu). Ikke satt = ingen passord (lokalt).
+  ET_CLIENT_NAME       navnet serveren oppgir til Entur
+
+Kilder (åpne API-er, ingen nøkkel):
+  - SIRI-ET  (avganger/forsinkelser): https://api.entur.io/realtime/v1/rest/et?datasetId=RUT
+  - SIRI-SX  (avviksmeldinger):        https://api.entur.io/realtime/v1/rest/sx?datasetId=RUT
+  - JourneyPlanner v3 GraphQL (linjer, farger, holdeplassnavn)
+"""
+
+import gzip
+import base64
+import hmac
+import json
+import os
+import re
+import threading
+import time
+import traceback
+import urllib.parse
+import urllib.request
+import xml.etree.ElementTree as ET
+from datetime import datetime, timedelta, timezone
+from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
+from pathlib import Path
+
+PORT = int(os.environ.get("PORT", "8000"))
+# Lokalt: bare denne maskinen. På nett (PORT satt av vertstjenesten): alle adresser.
+HOST = os.environ.get("HOST") or ("0.0.0.0" if "PORT" in os.environ else "127.0.0.1")
+PASSWORD = os.environ.get("DASHBOARD_PASSWORD") or None
+REFRESH_SECONDS = 60
+LINES_REFRESH_SECONDS = 6 * 3600
+CLIENT_NAME = os.environ.get("ET_CLIENT_NAME") or "local-trafikkstatus-dashboard"  # Entur ber om ET-Client-Name
+ON_TIME_LIMIT_S = 180  # "i rute" = under 3 min forsinket ved avgang
+EARLY_LIMIT_S = 15     # avgang mer enn 15 sek før planlagt = kjørt for tidlig
+WINDOW_MINUTES = 60    # punktlighet regnes over passeringer siste time
+
+# Sjekk av avvikmeldinger mot sanntid (meldinger koblet til én bestemt avgang)
+RT_CAUGHT_UP_MIN = 3      # "kjørt inn": meldingen sier forsinket, men sanntid viser under 3 min
+RT_MISMATCH_MIN = 5       # "stemmer ikke": avvik på minst 5 min ...
+RT_MISMATCH_SHARE = 0.4   # ... og minst 40 % av forsinkelsen meldingen oppgir
+
+ET_URL = "https://api.entur.io/realtime/v1/rest/et?datasetId=RUT"
+SX_URL = "https://api.entur.io/realtime/v1/rest/sx?datasetId=RUT"
+GQL_URL = "https://api.entur.io/journey-planner/v3/graphql"
+
+NS = "{http://www.siri.org.uk/siri}"
+HERE = Path(__file__).resolve().parent
+
+CATEGORIES = [
+    ("metro", "T-bane", "#EC700C"),
+    ("tram", "Trikk", "#0B91EF"),
+    ("citybus", "Bybuss", "#E60000"),
+    ("regionbus", "Regionbuss", "#76A300"),
+    ("water", "Båt", "#682C88"),
+]
+
+state = {"data": None, "error": None}
+lines_cache = {"lines": {}, "fetched": 0}
+stop_name_cache = {}  # quay-id -> holdeplassnavn
+stop_coord = {}       # holdeplassnavn -> [lat, lon] (bare reserve: flere holdeplasser kan ha samme navn)
+quay_coord = {}       # quay-id -> [lat, lon] (til kartet)
+line_coord = {}       # linje-id -> {holdeplassnavn: [lat, lon]} for holdeplassene på linjen
+journey_cache = {}    # ServiceJourney-id -> (hentet-tid, info)
+
+
+# ---------------------------------------------------------------- henting
+
+def http_get(url, data=None, headers=None, timeout=60):
+    h = {"ET-Client-Name": CLIENT_NAME, "Accept-Encoding": "gzip"}
+    if headers:
+        h.update(headers)
+    req = urllib.request.Request(url, data=data, headers=h)
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        body = resp.read()
+        if resp.headers.get("Content-Encoding") == "gzip":
+            body = gzip.decompress(body)
+        return body
+
+
+def graphql(query, variables=None):
+    payload = json.dumps({"query": query, "variables": variables or {}}).encode()
+    body = http_get(GQL_URL, data=payload, headers={"Content-Type": "application/json"})
+    return json.loads(body)["data"]
+
+
+def category_for(mode, colour):
+    if mode == "metro":
+        return "metro"
+    if mode == "tram":
+        return "tram"
+    if mode == "water":
+        return "water"
+    if mode == "bus":
+        c = (colour or "").upper()
+        if c == "E60000":
+            return "citybus"
+        if c == "76A300":
+            return "regionbus"
+    return None
+
+
+def refresh_lines():
+    if time.time() - lines_cache["fetched"] < LINES_REFRESH_SECONDS and lines_cache["lines"]:
+        return
+    data = graphql(
+        '{ lines(authorities:["RUT:Authority:RUT"]) '
+        "{ id publicCode transportMode presentation { colour textColour } } }"
+    )
+    out = {}
+    for l in data["lines"]:
+        pres = l.get("presentation") or {}
+        colour = pres.get("colour")
+        out[l["id"]] = {
+            "code": l["publicCode"],
+            "mode": l["transportMode"],
+            "category": category_for(l["transportMode"], colour),
+            "colour": "#" + colour if colour else "#5A6270",
+            "textColour": "#" + pres["textColour"] if pres.get("textColour") else "#FFFFFF",
+        }
+    lines_cache["lines"] = out
+    lines_cache["fetched"] = time.time()
+
+
+def remember_quay(q):
+    """Lagrer navn (og koordinat) for en quay fra JourneyPlanner. Returnerer navnet."""
+    name = (q.get("stopPlace") or {}).get("name") or q.get("name")
+    stop_name_cache[q["id"]] = name
+    if q.get("latitude") is not None:
+        coord = [round(q["latitude"], 5), round(q["longitude"], 5)]
+        quay_coord[q["id"]] = coord
+        if name and name not in stop_coord:
+            stop_coord[name] = coord
+    return name
+
+
+def coord_for(quay, name=None):
+    """Koordinat for en quay. Navnet brukes bare hvis quay-en mangler koordinat."""
+    return quay_coord.get(quay) or (stop_coord.get(name) if name else None)
+
+
+def resolve_journeys(journey_ids):
+    """Linje, avgangstid og stoppmønster for avganger (ServiceJourney). Caches i 6 timer."""
+    lines = lines_cache["lines"]
+    missing = [j for j in journey_ids
+               if j not in journey_cache or time.time() - journey_cache[j][0] > LINES_REFRESH_SECONDS]
+    fields = ("{ line { id } passingTimes { quay { id name latitude longitude stopPlace { name } } "
+              "departure { time } arrival { time } destinationDisplay { frontText } } }")
+    for i in range(0, len(missing), 20):
+        chunk = missing[i:i + 20]
+        try:
+            q = "query(" + ",".join(f"$j{k}:String!" for k in range(len(chunk))) + "){" + \
+                " ".join(f"j{k}: serviceJourney(id:$j{k}) {fields}" for k in range(len(chunk))) + "}"
+            data = graphql(q, {f"j{k}": jid for k, jid in enumerate(chunk)})
+            for k, jid in enumerate(chunk):
+                sj = data.get(f"j{k}")
+                if not sj:
+                    journey_cache[jid] = (time.time(), None)
+                    continue
+                calls = []
+                for pt in sj.get("passingTimes") or []:
+                    qd = pt.get("quay") or {}
+                    name = remember_quay(qd) if qd.get("id") else None
+                    t = (pt.get("departure") or {}).get("time") or (pt.get("arrival") or {}).get("time") or ""
+                    calls.append({"quay": qd.get("id"), "name": name, "time": t[:5]})
+                pts = sj.get("passingTimes") or []
+                dest = ((pts[0].get("destinationDisplay") or {}).get("frontText") if pts else None)
+                lid = (sj.get("line") or {}).get("id")
+                journey_cache[jid] = (time.time(), {
+                    "lineId": lid if lid in lines else None,
+                    "from": calls[0]["name"] if calls else None,
+                    "to": dest or (calls[-1]["name"] if calls else None),
+                    "dep": calls[0]["time"] if calls else None,
+                    "calls": calls,
+                })
+        except Exception:
+            traceback.print_exc()
+    return {j: journey_cache[j][1] for j in journey_ids if j in journey_cache}
+
+
+def resolve_stop_names(quay_ids):
+    missing = [q for q in quay_ids if q not in stop_name_cache]
+    for i in range(0, len(missing), 200):
+        chunk = missing[i:i + 200]
+        try:
+            data = graphql(
+                "query($ids:[String]){ quays(ids:$ids){ id name latitude longitude stopPlace { name } } }",
+                {"ids": chunk},
+            )
+            for q in data.get("quays") or []:
+                if q:
+                    remember_quay(q)
+        except Exception:
+            traceback.print_exc()
+        for q in chunk:
+            stop_name_cache.setdefault(q, None)
+
+
+line_stops_cache = {}  # linje-id -> (hentet-tid, sett med holdeplassnavn)
+
+
+def stops_on_line(line_id):
+    """Alle holdeplasser (navn) linjen betjener, fra JourneyPlanner. Caches i 6 timer."""
+    cached = line_stops_cache.get(line_id)
+    if cached and time.time() - cached[0] < LINES_REFRESH_SECONDS:
+        return cached[1]
+    names = set()
+    try:
+        data = graphql(
+            "query($id:ID!){ line(id:$id){ quays { id name latitude longitude stopPlace { name } } } }",
+            {"id": line_id},
+        )
+        coords = {}
+        for q in (data.get("line") or {}).get("quays") or []:
+            name = remember_quay(q)
+            if name:
+                names.add(name)
+                if q["id"] in quay_coord:
+                    coords.setdefault(name, quay_coord[q["id"]])
+        line_coord[line_id] = coords
+    except Exception:
+        traceback.print_exc()
+        if cached:
+            return cached[1]
+    line_stops_cache[line_id] = (time.time(), names)
+    return names
+
+
+def parse_time(s):
+    if not s:
+        return None
+    s = s.strip()
+    # Python takler maks 6 desimaler i sekunder
+    if "." in s:
+        head, rest = s.split(".", 1)
+        frac = ""
+        i = 0
+        while i < len(rest) and rest[i].isdigit():
+            frac += rest[i]
+            i += 1
+        s = head + "." + frac[:6].ljust(6, "0") + rest[i:]
+    return datetime.fromisoformat(s.replace("Z", "+00:00"))
+
+
+def text(el, tag):
+    e = el.find(NS + tag)
+    return e.text if e is not None and e.text else None
+
+
+# ---------------------------------------------------------------- avganger
+
+def compute_punctuality(et_xml, now):
+    """
+    Punktlighet per holdeplasspassering siste time:
+      - forsinkelse måles på avgang (faktisk vs planlagt avgangstid;
+        ankomsttid brukes bare på siste holdeplass, der det ikke finnes avgang)
+      - i rute  = under 3 min forsinket OG ikke kjørt for tidlig
+      - kjørt for tidlig = avgang mer enn 15 sek før planlagt avgang
+    """
+    lines = lines_cache["lines"]
+    root = ET.fromstring(et_xml)
+    window_start = now - timedelta(minutes=WINDOW_MINUTES)
+    stats = {k: {"total": 0, "ontime": 0, "early": 0} for k, _, _ in CATEGORIES}
+    trips = {k: [] for k, _, _ in CATEGORIES}   # turene bak tallene (til detaljpanelet)
+
+    for evj in root.iter(NS + "EstimatedVehicleJourney"):
+        line_id = text(evj, "LineRef") or ""
+        line = lines.get(line_id)
+        if not line or not line["category"]:
+            continue
+        if text(evj, "Cancellation") == "true":
+            continue
+        recorded = evj.find(NS + "RecordedCalls")
+        if recorded is None:
+            continue
+        st = stats[line["category"]]
+        ref_el = evj.find(f"{NS}FramedVehicleJourneyRef/{NS}DatedVehicleJourneyRef")
+        trip = {"ref": ref_el.text if ref_el is not None else None, "lineId": line_id, "calls": []}
+        tc = trip["calls"]
+
+        for c in recorded:
+            if text(c, "Cancellation") == "true":
+                tc.append({"quay": text(c, "StopPointRef"), "aimed": None, "real": None, "delay": None,
+                           "recorded": True, "counted": False, "cancelled": True, "missing": False, "early": False})
+                continue
+            act_arr = parse_time(text(c, "ActualArrivalTime"))
+            aim_arr = parse_time(text(c, "AimedArrivalTime"))
+            act_dep = parse_time(text(c, "ActualDepartureTime"))
+            aim_dep = parse_time(text(c, "AimedDepartureTime"))
+
+            is_dep = bool(act_dep and aim_dep)
+            call = {"quay": text(c, "StopPointRef"), "aimed": aim_dep or aim_arr, "real": None, "delay": None,
+                    "recorded": True, "counted": False, "cancelled": False, "missing": False, "early": False}
+            tc.append(call)
+            if is_dep:
+                when, delay = act_dep, (act_dep - aim_dep).total_seconds()
+            elif act_arr and aim_arr:
+                # siste holdeplass har ingen avgang – bruk ankomst der
+                when, delay = act_arr, (act_arr - aim_arr).total_seconds()
+            else:
+                # ingen faktisk tid registrert for passeringen
+                call["missing"] = bool(call["aimed"] and window_start <= call["aimed"] <= now)
+                continue
+            call.update(real=when, delay=delay)
+            if not (window_start <= when <= now):
+                continue
+
+            # å ankomme tidlig til siste holdeplass er ikke "kjørt for tidlig"
+            early = is_dep and delay < -EARLY_LIMIT_S
+            call.update(counted=True, early=early)
+            st["total"] += 1
+            if early:
+                st["early"] += 1
+            elif delay < ON_TIME_LIMIT_S:
+                st["ontime"] += 1
+
+        estimated = evj.find(NS + "EstimatedCalls")
+        for c in (estimated if estimated is not None else []):
+            aim = parse_time(text(c, "AimedDepartureTime") or text(c, "AimedArrivalTime"))
+            exp = parse_time(text(c, "ExpectedDepartureTime") or text(c, "ExpectedArrivalTime"))
+            tc.append({"quay": text(c, "StopPointRef"), "aimed": aim, "real": exp,
+                       "delay": (exp - aim).total_seconds() if aim and exp else None,
+                       "recorded": False, "counted": False, "cancelled": text(c, "Cancellation") == "true",
+                       "missing": False, "early": False})
+        if trip["ref"] and any(x["counted"] for x in tc):
+            trips[line["category"]].append(trip)
+
+    state["trips"] = trips
+    state["trips_updated"] = now.isoformat()
+    return stats
+
+
+# ---------------------------------------------------------------- turene bak «I rute» (detaljpanelet)
+
+def delay_bucket(x):
+    if x["early"]:
+        return 0
+    d = x["delay"]
+    for i, limit in enumerate((60, ON_TIME_LIMIT_S, 300, 600), start=1):
+        if d < limit:
+            return i
+    return 5
+
+
+def punct_detail(cat):
+    """Oversikt over turene bak «% i rute» for én driftsart, regnet ut fra siste henting av SIRI-ET."""
+    all_trips = (state.get("trips") or {}).get(cat)
+    if all_trips is None:
+        return None
+    lines = lines_cache["lines"]
+    resolve_stop_names([q for t in all_trips for q in (t["calls"][0]["quay"], t["calls"][-1]["quay"]) if q])
+    hist = [0] * 6
+    quality = {"n": 0, "zero": 0, "same": 0, "missing": 0}
+    per_line, out = {}, []
+    for t in all_trips:
+        cs = t["calls"]
+        counted = [x for x in cs if x["counted"]]
+        ontime = sum(1 for x in counted if not x["early"] and x["delay"] < ON_TIME_LIMIT_S)
+        early = sum(1 for x in counted if x["early"])
+        prev = None
+        for x in cs:
+            if x["recorded"] and x["missing"]:
+                quality["missing"] += 1
+            if x["counted"]:
+                hist[delay_bucket(x)] += 1
+                quality["n"] += 1
+                quality["zero"] += x["delay"] == 0
+                quality["same"] += prev is not None and prev["delay"] is not None and prev["delay"] == x["delay"]
+            if x["recorded"] and not x["cancelled"]:
+                prev = x
+        line = lines.get(t["lineId"]) or {}
+        pl = per_line.setdefault(t["lineId"], {"line": line, "trips": 0, "n": 0, "ontime": 0, "delaySum": 0.0})
+        pl["trips"] += 1
+        pl["n"] += len(counted)
+        pl["ontime"] += ontime
+        pl["delaySum"] += sum(x["delay"] for x in counted)
+        first, last = cs[0], cs[-1]
+        out.append({
+            "ref": t["ref"], "line": line,
+            "dep": first["aimed"].isoformat() if first["aimed"] else None,
+            "from": stop_name_cache.get(first["quay"]), "to": stop_name_cache.get(last["quay"]),
+            "n": len(counted), "ontime": ontime, "early": early,
+            "pct": round(100 * ontime / len(counted)),
+            "max": round(max(x["delay"] for x in counted) / 60, 1),
+            "done": all(x["recorded"] for x in cs),
+        })
+    out.sort(key=lambda x: (x["pct"], -x["max"]))
+    line_rows = [{"line": v["line"], "trips": v["trips"], "n": v["n"],
+                  "pct": round(100 * v["ontime"] / v["n"]) if v["n"] else None,
+                  "avg": round(v["delaySum"] / v["n"] / 60, 1) if v["n"] else None} for v in per_line.values()]
+    line_rows.sort(key=lambda x: (x["pct"] if x["pct"] is not None else 101, -(x["avg"] or 0)))
+    n = sum(hist)
+    return {"cat": cat, "updated": state.get("trips_updated"), "n": n,
+            "ontime": hist[1] + hist[2], "early": hist[0], "hist": hist,
+            "quality": quality, "lines": line_rows, "trips": out}
+
+
+def trip_detail(ref):
+    """Stopp for stopp for én tur: plan, faktisk/forventet tid og avvik."""
+    for cat, trips in (state.get("trips") or {}).items():
+        for t in trips:
+            if t["ref"] == ref:
+                resolve_stop_names([x["quay"] for x in t["calls"] if x["quay"]])
+                iso = lambda d: d.isoformat() if d else None
+                return {"ref": ref, "cat": cat, "line": lines_cache["lines"].get(t["lineId"]),
+                        "calls": [[stop_name_cache.get(x["quay"]) or x["quay"], iso(x["aimed"]), iso(x["real"]),
+                                   None if x["delay"] is None else round(x["delay"]),
+                                   x["recorded"], x["counted"], x["cancelled"], x["early"]] for x in t["calls"]]}
+    return None
+
+
+# ---------------------------------------------------------------- avvik
+
+def lang_text(el, tag):
+    vals = el.findall(NS + tag)
+    for v in vals:
+        if (v.get("{http://www.w3.org/XML/1998/namespace}lang") or "").upper() in ("NO", "NB", "NOR"):
+            return (v.text or "").strip()
+    return (vals[0].text or "").strip() if vals else ""
+
+
+def other_langs(el):
+    """Engelsk/nynorsk (og andre språk) for oppsummering, beskrivelse, detaljer og råd."""
+    out = {}
+    for tag, key in (("Summary", "summary"), ("Description", "description"), ("Detail", "detail"), ("Advice", "advice")):
+        for v in el.findall(NS + tag):
+            lang = (v.get("{http://www.w3.org/XML/1998/namespace}lang") or "").upper()
+            if lang and lang not in ("NO", "NB", "NOR") and (v.text or "").strip():
+                out.setdefault(lang, {})[key] = v.text.strip()
+    return out
+
+
+def parse_situations(sx_xml, now):
+    lines = lines_cache["lines"]
+    root = ET.fromstring(sx_xml)
+    situations = []
+    all_quays = set()
+    all_journeys = set()
+
+    for s in root.iter(NS + "PtSituationElement"):
+        if (text(s, "Progress") or "").lower() == "closed":
+            continue
+        periods = []
+        for vp in s.findall(NS + "ValidityPeriod"):
+            st = parse_time(text(vp, "StartTime"))
+            en = parse_time(text(vp, "EndTime"))
+            periods.append((st, en))
+        if not periods:
+            periods = [(None, None)]
+        # velg perioden som gjelder nå, ellers neste kommende
+        current = next((p for p in periods if (p[0] is None or p[0] <= now) and (p[1] is None or p[1] > now)), None)
+        upcoming = sorted([p for p in periods if p[0] and p[0] > now], key=lambda p: p[0])
+        if current:
+            status, period = "active", current
+        elif upcoming:
+            status, period = "upcoming", upcoming[0]
+        else:
+            continue  # utløpt
+
+        def safe_time(tag):
+            try:
+                return parse_time(text(s, tag))
+            except ValueError:
+                return None
+        created = safe_time("CreationTime")
+        versioned = safe_time("VersionedAtTime")
+
+        line_ids, quays, journeys = [], [], []
+        affects = s.find(NS + "Affects")
+        if affects is not None:
+            for lr in affects.iter(NS + "LineRef"):
+                if lr.text and lr.text not in line_ids:
+                    line_ids.append(lr.text)
+            for sp in affects.iter(NS + "StopPointRef"):   # i rekkefølgen meldingen oppgir dem
+                if sp.text and sp.text not in quays:
+                    quays.append(sp.text)
+            for vj in affects.iter(NS + "VehicleJourneyRef"):
+                if vj.text and vj.text not in journeys:
+                    journeys.append(vj.text)
+        all_quays |= set(quays)
+        all_journeys |= set(journeys)
+        src = s.find(NS + "Source")
+        reason = text(s, "UndefinedReason")
+
+        line_objs = []
+        cats = set()
+        for lid in line_ids:
+            l = lines.get(lid)
+            if l:
+                line_objs.append({"code": l["code"], "colour": l["colour"], "textColour": l["textColour"]})
+                if l["category"]:
+                    cats.add(l["category"])
+
+        situations.append({
+            "id": text(s, "SituationNumber"),
+            "summary": lang_text(s, "Summary"),
+            "created": created.isoformat() if created else None,
+            "versioned": versioned.isoformat() if versioned else None,
+            "description": lang_text(s, "Description"),
+            "advice": lang_text(s, "Advice"),
+            "detail": lang_text(s, "Detail"),
+            "severity": text(s, "Severity"),
+            "reportType": text(s, "ReportType"),
+            "progress": text(s, "Progress"),
+            "source": text(src, "SourceType") if src is not None else None,
+            "participant": text(s, "ParticipantRef"),
+            "keywords": text(s, "Keywords"),
+            "reason": reason if reason and reason != "null" else None,
+            "otherLangs": other_langs(s),
+            "journeyRefs": journeys,
+            "periods": [{"start": a.isoformat() if a else None, "end": b.isoformat() if b else None}
+                        for a, b in sorted(periods, key=lambda p: p[0] or datetime.min.replace(tzinfo=timezone.utc))],
+            "status": status,
+            "start": period[0].isoformat() if period[0] else None,
+            "end": period[1].isoformat() if period[1] else None,
+            "lines": line_objs,
+            "lineIds": [lid for lid in line_ids if lid in lines],
+            "categories": sorted(cats),
+            "quays": quays,
+        })
+
+    resolve_stop_names(sorted(all_quays))
+    jinfo = resolve_journeys(sorted(all_journeys))
+    for sit in situations:
+        ordered = []
+        for q in sit["quays"]:
+            n = stop_name_cache.get(q)
+            if n and n not in ordered:
+                ordered.append(n)
+        names = set(ordered)
+
+        # Avganger: linje, tid og stoppmønster (berørte stopp markert)
+        affected = set(sit["quays"])
+        sit["journeys"] = []
+        for jid in sit["journeyRefs"]:
+            j = jinfo.get(jid)
+            if not j:
+                continue
+            l = lines.get(j["lineId"]) if j["lineId"] else None
+            lobj = {"code": l["code"], "colour": l["colour"], "textColour": l["textColour"]} if l else None
+            if lobj and all(x["code"] != lobj["code"] for x in sit["lines"]):
+                sit["lines"].append(lobj)
+                if l["category"] and l["category"] not in sit["categories"]:
+                    sit["categories"] = sorted(sit["categories"] + [l["category"]])
+            sit["journeys"].append({
+                "ref": jid,
+                "line": lobj, "dep": j["dep"], "from": j["from"], "to": j["to"],
+                "calls": [[c["name"], c["time"], *(coord_for(c["quay"], c["name"]) or [None, None]),
+                           c["quay"] in affected] for c in j["calls"]],
+            })
+        del sit["journeyRefs"]
+        # Alle holdeplasser på de berørte linjene (unionen hvis flere linjer)
+        line_names = set()
+        for lid in sit["lineIds"]:
+            line_names |= stops_on_line(lid)
+        if not names and line_names:
+            # Meldingen er koblet til linjen uten bestemte holdeplasser:
+            # kunden ser den på alle holdeplassene på linjen.
+            names = set(line_names)
+        sit["stops"] = ordered if ordered else sorted(names)
+        # Koordinater fra holdeplass-ID-ene i meldingen, ikke fra navnet (to holdeplasser kan hete det samme)
+        if ordered:
+            seen, sit["coords"] = set(), []
+            for q in sit["quays"]:
+                n, c = stop_name_cache.get(q), quay_coord.get(q)
+                if n and c and n not in seen:
+                    seen.add(n)
+                    sit["coords"].append([n] + c)
+        else:
+            lc = {}
+            for lid in sit["lineIds"]:
+                for n, c in line_coord.get(lid, {}).items():
+                    lc.setdefault(n, c)
+            sit["coords"] = [[n] + (lc.get(n) or stop_coord[n]) for n in sit["stops"] if n in lc or n in stop_coord]
+        sit["lineStopTotal"] = len(line_names) if line_names else None
+        sit["stopsOnLine"] = len(names & line_names) if line_names else None
+        sit["wholeLine"] = bool(line_names) and line_names <= names
+        del sit["lineIds"]   # "quays" beholdes til sanntidssjekken (sendes ikke til siden)
+    return situations
+
+
+# ---------------------------------------------------------------- sanntidssjekk
+
+STATED_DELAY_RE = re.compile(r"(\d+)\s*min\w*\.?\s+forsinket", re.IGNORECASE)
+
+
+def check_realtime(et_xml, situations, now):
+    """
+    Sammenligner meldinger som gjelder én bestemt avgang med sanntid (SIRI-ET):
+      caughtup  - meldingen sier forsinket, men avgangen er nå under RT_CAUGHT_UP_MIN min forsinket
+      mismatch  - forsinkelsen i meldingen avviker tydelig fra sanntid
+      finished  - avgangen har kjørt siste stopp, men meldingen er fortsatt aktiv
+      cancelled - avgangen er innstilt, men meldingen sier bare forsinket
+    """
+    root = ET.fromstring(et_xml)
+    index = {}
+    for evj in root.iter(NS + "EstimatedVehicleJourney"):
+        ref = evj.find(f"{NS}FramedVehicleJourneyRef/{NS}DatedVehicleJourneyRef")
+        if ref is not None and ref.text:
+            index[ref.text] = evj
+
+    def call_info(c, recorded):
+        aimed = parse_time(text(c, "AimedDepartureTime") or text(c, "AimedArrivalTime"))
+        if recorded:
+            seen = parse_time(text(c, "ActualDepartureTime") or text(c, "ActualArrivalTime")
+                              or text(c, "ExpectedDepartureTime") or text(c, "ExpectedArrivalTime"))
+        else:
+            seen = parse_time(text(c, "ExpectedDepartureTime") or text(c, "ExpectedArrivalTime"))
+        quay = text(c, "StopPointRef")
+        return {
+            "quay": quay, "name": stop_name_cache.get(quay),
+            "aimed": aimed.isoformat() if aimed else None,
+            "time": seen.isoformat() if seen else None,
+            "delay": round((seen - aimed).total_seconds() / 60, 1) if aimed and seen else None,
+            "recorded": recorded,
+            "cancelled": text(c, "Cancellation") == "true",
+        }
+
+    for sit in situations:
+        sit["realtime"], sit["rtFlag"] = [], None
+        if not sit.get("journeys"):
+            continue
+        m = STATED_DELAY_RE.search(sit["summary"] + " " + (sit.get("description") or ""))
+        stated = int(m.group(1)) if m else None
+        about_delay = stated is not None or "forsink" in sit["summary"].lower()
+        affected = set(sit.get("quays") or [])
+        for j in sit["journeys"]:
+            evj = index.get(j["ref"])
+            rt = {"ref": j["ref"], "stated": stated, "flag": None, "text": None, "short": None}
+            if evj is None:
+                rt["status"] = "none"
+                sit["realtime"].append(rt)
+                continue
+            rc_el, ec_el = evj.find(NS + "RecordedCalls"), evj.find(NS + "EstimatedCalls")
+            rec = [call_info(c, True) for c in (list(rc_el) if rc_el is not None else [])]
+            est = [call_info(c, False) for c in (list(ec_el) if ec_el is not None else [])]
+            calls = rec + est
+            # navn på quays vi ikke har sett før
+            missing = [c["quay"] for c in calls if c["quay"] and not c["name"]]
+            if missing:
+                resolve_stop_names(missing)
+                for c in calls:
+                    c["name"] = c["name"] or stop_name_cache.get(c["quay"])
+            cancelled = text(evj, "Cancellation") == "true"
+            finished = not est and bool(rec)
+            ref_call = est[0] if est else (rec[-1] if rec else None)
+            delay = ref_call["delay"] if ref_call else None
+            rt.update({
+                "status": "cancelled" if cancelled else "finished" if finished else "running" if rec else "notstarted",
+                "delay": delay,
+                "passed": len(rec), "total": len(calls),
+                "last": rec[-1] if rec else None,
+                "next": est[0] if est else None,
+                "affected": [c for c in calls if c["quay"] in affected] if affected else [],
+                # hele stoppemønsteret med sanntid: [navn, rute, sanntid, avvik, passert, innstilt, berørt, lat, lon]
+                "calls": [[c["name"], c["aimed"], c["time"], c["delay"], c["recorded"], c["cancelled"],
+                           c["quay"] in affected, *(coord_for(c["quay"], c["name"]) or [None, None])] for c in calls],
+            })
+            if cancelled and about_delay:
+                rt.update(flag="cancelled", short="kansellert", text="Kansellert: avgangen er innstilt, men meldingen sier bare forsinket")
+            elif finished and sit["status"] == "active":
+                rt.update(flag="finished", short="ferdig kjørt",
+                          text="Ferdig kjørt: avgangen har kjørt siste stopp, men meldingen er fortsatt aktiv")
+            elif stated is not None and delay is not None and rec and not finished:
+                # bare når avgangen har passert minst ett stopp: før start er "forventet" som regel bare rutetiden
+                if delay < RT_CAUGHT_UP_MIN <= stated:
+                    rt.update(flag="caughtup", short=f"kjørt inn · {delay:.0f} min",
+                              text=f"Kjørt inn: {delay:.0f} min forsinket nå – meldingen sier ca. {stated} min")
+                elif abs(delay - stated) >= max(RT_MISMATCH_MIN, RT_MISMATCH_SHARE * stated):
+                    rt.update(flag="mismatch", short=f"sanntid {delay:.0f} min",
+                              text=f"Stemmer ikke: {delay:.0f} min forsinket nå – meldingen sier ca. {stated} min")
+            sit["realtime"].append(rt)
+            if rt["flag"] and not sit["rtFlag"]:
+                sit["rtFlag"] = {"kind": rt["flag"], "text": rt["text"], "short": rt["short"]}
+
+
+# ---------------------------------------------------------------- samle
+
+def build():
+    refresh_lines()
+    now = datetime.now(timezone.utc)
+    et_xml = http_get(ET_URL)
+    sx_xml = http_get(SX_URL)
+    punct = compute_punctuality(et_xml, now)
+    situations = parse_situations(sx_xml, now)
+    check_realtime(et_xml, situations, now)
+
+    active = [s for s in situations if s["status"] == "active"]
+    upcoming = [s for s in situations if s["status"] == "upcoming"]
+
+    cards = []
+    for key, label, colour in CATEGORIES:
+        p = punct[key]
+        pct = round(100 * p["ontime"] / p["total"]) if p["total"] else None
+        cards.append({
+            "key": key, "label": label, "colour": colour,
+            "percent": pct, "passings": p["total"], "early": p["early"],
+            "activeDeviations": sum(1 for s in active if key in s["categories"]),
+            "upcomingDeviations": sum(1 for s in upcoming if key in s["categories"]),
+        })
+
+    # Saker med flest berørte holdeplasser
+    # Alle aktive saker, flest holdeplasser først (siden blar gjennom dem)
+    top = sorted(active, key=lambda s: len(s["stops"]), reverse=True)
+
+    # Én sak kan komme som flere meldinger (én per linje, saksnr. ...-1, -2 ... med samme tekst):
+    # tell hver sak én gang per linje/holdeplass.
+    def case_key(s):
+        return ((s["id"] or "").rsplit("-", 1)[0], s["summary"])
+    line_cases, stop_cases, line_obj = {}, {}, {}
+    for s in active:
+        for l in s["lines"]:
+            line_obj[l["code"]] = l
+            line_cases.setdefault(l["code"], set()).add(case_key(s))
+        for name in s["stops"]:
+            stop_cases.setdefault(name, set()).add(case_key(s))
+    line_counts = {c: {"line": line_obj[c], "count": len(v)} for c, v in line_cases.items()}
+    stop_counts = {n: len(v) for n, v in stop_cases.items()}
+    top_lines = sorted(line_counts.values(), key=lambda x: -x["count"])[:5]
+    top_stops = sorted(stop_counts.items(), key=lambda x: -x[1])[:5]
+
+    def slim(s):
+        keys = ("id", "summary", "created", "versioned", "description", "advice", "detail", "severity", "reportType", "periods",
+                "progress", "source", "participant", "keywords", "reason", "otherLangs", "journeys", "coords",
+                "realtime", "rtFlag", "start", "end", "lines", "stops", "lineStopTotal", "stopsOnLine", "wholeLine")
+        return {k: s[k] for k in keys} | {"stopCount": len(s["stops"])}
+
+    # Pågående: nærmest ferdig først, deretter de uten sluttid (eldste først).
+    # Da havner både "snart ferdig" og "ingen slutt satt" lett synlige for opprydding.
+    def active_key(s):
+        if s["end"]:
+            return (0, parse_time(s["end"]).timestamp())
+        return (1, parse_time(s["start"]).timestamp() if s["start"] else 0)
+
+    active_sorted = sorted(active, key=active_key)
+    upcoming_sorted = sorted(upcoming, key=lambda s: s["start"])
+
+    return {
+        "updated": now.isoformat(),
+        "cards": cards,
+        "activeCount": len(active),
+        "upcomingCount": len(upcoming),
+        "top": [slim(s) for s in top],
+        "topLines": [{"line": x["line"], "count": x["count"]} for x in top_lines],
+        "topStops": [{"name": n, "count": c} for n, c in top_stops],
+        "active": [slim(s) for s in active_sorted],
+        "upcoming": [slim(s) for s in upcoming_sorted],
+    }
+
+
+def worker():
+    while True:
+        t0 = time.time()
+        try:
+            state["data"] = build()
+            state["error"] = None
+            print(f"[{datetime.now():%H:%M:%S}] oppdatert på {time.time() - t0:.1f}s")
+        except Exception as e:
+            state["error"] = f"{type(e).__name__}: {e}"
+            traceback.print_exc()
+        time.sleep(max(5, REFRESH_SECONDS - (time.time() - t0)))
+
+
+class Handler(SimpleHTTPRequestHandler):
+    def __init__(self, *a, **kw):
+        super().__init__(*a, directory=str(HERE), **kw)
+
+    def send_json(self, obj, status=200):
+        body = json.dumps(obj, ensure_ascii=False).encode()
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def authorized(self):
+        """HTTP Basic Auth: alle brukernavn godtas, bare passordet sjekkes. Av når DASHBOARD_PASSWORD ikke er satt."""
+        if not PASSWORD:
+            return True
+        h = self.headers.get("Authorization") or ""
+        if h.startswith("Basic "):
+            try:
+                given = base64.b64decode(h[6:]).decode("utf-8").split(":", 1)[1]
+            except Exception:
+                given = ""
+            if hmac.compare_digest(given.encode(), PASSWORD.encode()):
+                return True
+            time.sleep(1)  # bremser gjetting av passord
+        self.send_response(401)
+        self.send_header("WWW-Authenticate", 'Basic realm="Trafikkstatus", charset="UTF-8"')
+        self.send_header("Content-Type", "text/plain; charset=utf-8")
+        self.end_headers()
+        self.wfile.write("Passord kreves.".encode())
+        return False
+
+    def do_HEAD(self):
+        # bare helsesjekken svarer på HEAD; filer serveres aldri utenom do_GET
+        if self.path == "/healthz":
+            self.send_response(200)
+            self.end_headers()
+        else:
+            self.send_error(405)
+
+    def do_GET(self):
+        url = urllib.parse.urlparse(self.path)
+        if url.path == "/healthz":   # for vertstjenestens helsesjekk, uten passord og uten data
+            self.send_response(200)
+            self.send_header("Content-Type", "text/plain")
+            self.end_headers()
+            self.wfile.write(b"ok")
+            return
+        if not self.authorized():
+            return
+        qs = urllib.parse.parse_qs(url.query)
+        if url.path == "/api/punct":
+            d = punct_detail((qs.get("cat") or [""])[0])
+            return self.send_json({"data": d} if d else {"error": "ukjent driftsart eller ingen data ennå"}, 200 if d else 404)
+        if url.path == "/api/trip":
+            d = trip_detail((qs.get("ref") or [""])[0])
+            return self.send_json({"data": d} if d else {"error": "turen finnes ikke i siste time"}, 200 if d else 404)
+        if self.path.startswith("/api/data"):
+            body = json.dumps({"data": state["data"], "error": state["error"]}, ensure_ascii=False).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(body)
+            return
+        if self.path in ("/", "/index.html"):
+            self.path = "/index.html"
+            return super().do_GET()
+        self.send_error(404)
+
+    def log_message(self, *a):
+        pass
+
+
+if __name__ == "__main__":
+    threading.Thread(target=worker, daemon=True).start()
+    print(f"Dashbord: http://localhost:{PORT}" + ("  (passordbeskyttet)" if PASSWORD else ""), flush=True)
+    ThreadingHTTPServer((HOST, PORT), Handler).serve_forever()

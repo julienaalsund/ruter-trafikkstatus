@@ -1,0 +1,20 @@
+# Oppskrift for Render (render.com): New → Blueprint → velg GitHub-repoet.
+# Passordet spørres om i Render når du oppretter tjenesten (sync: false = lagres bare hos Render, ikke i koden).
+services:
+  - type: web
+    name: ruter-trafikkstatus
+    runtime: python
+    plan: free
+    region: frankfurt
+    buildCommand: pip install -r requirements.txt
+    startCommand: python server.py
+    healthCheckPath: /healthz
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.7"
+      - key: PYTHONUNBUFFERED
+        value: "1"
+      - key: ET_CLIENT_NAME
+        value: ruter-trafikkstatus-dashboard
+      - key: DASHBOARD_PASSWORD
+        sync: false
