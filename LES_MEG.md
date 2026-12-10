@@ -32,15 +32,18 @@ Serveren kjører hos Render og henter koden fra GitHub. Passordet ligger bare ho
 4. Trykk *Apply* / *Deploy*. Etter et par minutter står adressen øverst på tjenesten, f.eks. `https://ruter-trafikkstatus.onrender.com`.
 
 **3. Bruk**
-- Åpne adressen. Nettleseren spør om brukernavn og passord: brukernavnet kan være hva som helst, passordet er det du satte.
-  Nettleseren husker det til den lukkes.
+- Åpne adressen og skriv inn passordet på innloggingssiden (bare passord, ikke brukernavn).
+  Du forblir innlogget på den nettleseren: innloggingen fornyes hver gang siden åpnes, så den går i praksis ikke ut.
+  (Nettlesere godtar maks 400 dager, så bare en nettleser som ikke har åpnet siden på over ett år må logge inn igjen.)
+- Logg ut: gå til `/logout` bak adressen.
 - Gi kollegaer adressen og passordet, gjerne i to forskjellige meldinger.
 - Arbeidsvisning: legg til `/#arbeidsvisning` bak adressen.
 - Første henting etter oppstart tar ca. ett minutt før tallene vises.
 
 **Oppdatere og endre**
 - Ny versjon: `git add .`, `git commit -m "…"`, `git push`. Render bygger og starter på nytt av seg selv.
-- Bytte passord: Render → tjenesten → *Environment* → endre `DASHBOARD_PASSWORD` → *Save*. Tjenesten starter på nytt.
+- Bytte passord: Render → tjenesten → *Environment* → endre `DASHBOARD_PASSWORD` → *Save*. Tjenesten starter på nytt,
+  og alle blir logget ut (også storskjermer), så de må skrive inn det nye passordet.
 - Lokalt (`python server.py`) er det ikke passord, og siden er bare tilgjengelig fra din egen maskin.
 
 **Greit å vite om gratisnivået**

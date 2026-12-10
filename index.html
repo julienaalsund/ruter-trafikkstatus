@@ -974,7 +974,7 @@ async function loadCat(key) {
   if (catState.loading) return;
   catState.loading = true;
   try {
-    const j = await (await fetch(`/api/punct?cat=${encodeURIComponent(key)}`, {cache: "no-store"})).json();
+    const j = await (await apiFetch(`/api/punct?cat=${encodeURIComponent(key)}`)).json();
     if (catState?.key !== key) return;
     catState.data = j.data || null; catState.error = j.error || null;
   } catch (e) { if (catState?.key === key) catState.error = "Mistet kontakt med serveren"; }
@@ -985,7 +985,7 @@ async function loadTrip(ref) {
   catState.trips[ref] = null;
   renderDrawer();
   try {
-    const j = await (await fetch(`/api/trip?ref=${encodeURIComponent(ref)}`, {cache: "no-store"})).json();
+    const j = await (await apiFetch(`/api/trip?ref=${encodeURIComponent(ref)}`)).json();
     if (catState) catState.trips[ref] = j.data || {error: j.error};
   } catch (e) { if (catState) catState.trips[ref] = {error: "Mistet kontakt med serveren"}; }
   renderDrawer();
@@ -1151,9 +1151,16 @@ function renderUpdated() {
   el.classList.toggle("stale", ageMin > 5);
 }
 
+// Er innloggingen borte (f.eks. nytt passord), last siden på nytt: da viser serveren innloggingssiden.
+async function apiFetch(url) {
+  const r = await fetch(url, {cache: "no-store"});
+  if (r.status === 401) { location.reload(); throw new Error("login"); }
+  return r;
+}
+
 async function load() {
   try {
-    const r = await fetch("/api/data", {cache: "no-store"});
+    const r = await apiFetch("/api/data");
     const j = await r.json();
     const err = document.getElementById("error");
     if (j.error) { err.textContent = "Klarte ikke hente fra Entur – viser siste data"; err.style.display = "block"; }

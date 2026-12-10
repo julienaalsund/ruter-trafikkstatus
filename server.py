@@ -6,7 +6,7 @@ Start:  python server.py
 
 På nett (f.eks. Render) styres serveren med miljøvariabler:
   PORT                 porten tjenesten skal lytte på (settes av Render). Når den er satt, lyttes det på alle adresser.
-  DASHBOARD_PASSWORD   passord for siden (nettleserens innloggingsvindu). Ikke satt = ingen passord (lokalt).
+  DASHBOARD_PASSWORD   passord for siden (egen innloggingsside, bare passord). Ikke satt = ingen innlogging (lokalt).
   ET_CLIENT_NAME       navnet serveren oppgir til Entur
 
 Kilder (åpne API-er, ingen nøkkel):
@@ -16,8 +16,9 @@ Kilder (åpne API-er, ingen nøkkel):
 """
 
 import gzip
-import base64
+import hashlib
 import hmac
+import http.cookies
 import json
 import os
 import re
@@ -35,6 +36,10 @@ PORT = int(os.environ.get("PORT", "8000"))
 # Lokalt: bare denne maskinen. På nett (PORT satt av vertstjenesten): alle adresser.
 HOST = os.environ.get("HOST") or ("0.0.0.0" if "PORT" in os.environ else "127.0.0.1")
 PASSWORD = os.environ.get("DASHBOARD_PASSWORD") or None
+# Innlogging: cookien er en HMAC av passordet (ikke passordet selv), så den blir ugyldig når passordet byttes.
+LOGIN_COOKIE = "ts_login"
+LOGIN_TOKEN = hmac.new(PASSWORD.encode(), b"trafikkstatus-login-v1", hashlib.sha256).hexdigest() if PASSWORD else None
+LOGIN_MAX_AGE = 400 * 86400   # nettlesere godtar maks 400 dager; fornyes ved hvert besøk, så den går i praksis ikke ut
 REFRESH_SECONDS = 60
 LINES_REFRESH_SECONDS = 6 * 3600
 CLIENT_NAME = os.environ.get("ET_CLIENT_NAME") or "local-trafikkstatus-dashboard"  # Entur ber om ET-Client-Name
@@ -768,6 +773,36 @@ def worker():
         time.sleep(max(5, REFRESH_SECONDS - (time.time() - t0)))
 
 
+LOGIN_HTML = """<!DOCTYPE html>
+<html lang="no"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trafikkstatus – logg inn</title>
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  body { min-height: 100vh; display: flex; align-items: center; justify-content: center; background: #16181d; color: #e8eaed;
+         font-family: "Segoe UI", system-ui, sans-serif; }
+  form { background: #22262e; border-radius: 10px; padding: 32px 36px; width: min(360px, 92vw); display: flex; flex-direction: column; gap: 14px;
+         border-top: 4px solid #3b9eff; }
+  h1 { font-size: 20px; font-weight: 600; }
+  label { font-size: 14px; color: #9aa1ad; }
+  input[type=password] { font: inherit; font-size: 17px; padding: 10px 12px; border-radius: 6px; border: 1px solid #3a404b; background: #16181d; color: #e8eaed; }
+  input[type=password]:focus { outline: 2px solid #3b9eff; border-color: transparent; }
+  button { font: inherit; font-size: 16px; font-weight: 600; padding: 10px; border: 0; border-radius: 6px; background: #3b9eff; color: #0b1726; cursor: pointer; }
+  button:hover { background: #62b1ff; }
+  .err { color: #ff7a70; font-size: 14px; }
+</style></head>
+<body><form method="post" action="/login">
+  <h1>Trafikkstatus og avviksmeldinger</h1>
+  <label for="pw">Passord</label>
+  <input id="pw" type="password" name="password" autocomplete="current-password" autofocus required>
+  {{ERROR}}
+  <input type="hidden" name="next" id="next">
+  <button type="submit">Logg inn</button>
+</form>
+<script>document.getElementById("next").value = location.hash;</script>
+</body></html>
+"""
+
+
 class Handler(SimpleHTTPRequestHandler):
     def __init__(self, *a, **kw):
         super().__init__(*a, directory=str(HERE), **kw)
@@ -780,25 +815,49 @@ class Handler(SimpleHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
-    def authorized(self):
-        """HTTP Basic Auth: alle brukernavn godtas, bare passordet sjekkes. Av når DASHBOARD_PASSWORD ikke er satt."""
+    # ---- innlogging (bare passord) ----
+    def logged_in(self):
         if not PASSWORD:
             return True
-        h = self.headers.get("Authorization") or ""
-        if h.startswith("Basic "):
-            try:
-                given = base64.b64decode(h[6:]).decode("utf-8").split(":", 1)[1]
-            except Exception:
-                given = ""
-            if hmac.compare_digest(given.encode(), PASSWORD.encode()):
-                return True
-            time.sleep(1)  # bremser gjetting av passord
-        self.send_response(401)
-        self.send_header("WWW-Authenticate", 'Basic realm="Trafikkstatus", charset="UTF-8"')
-        self.send_header("Content-Type", "text/plain; charset=utf-8")
+        try:
+            c = http.cookies.SimpleCookie(self.headers.get("Cookie") or "")
+        except http.cookies.CookieError:
+            return False
+        m = c.get(LOGIN_COOKIE)
+        return bool(m) and hmac.compare_digest(m.value.encode(), LOGIN_TOKEN.encode())
+
+    def login_cookie(self, value, max_age):
+        secure = "; Secure" if (self.headers.get("X-Forwarded-Proto") or "").lower() == "https" else ""
+        return f"{LOGIN_COOKIE}={value}; Max-Age={max_age}; Path=/; HttpOnly; SameSite=Lax{secure}"
+
+    def redirect(self, to, cookie=None):
+        self.send_response(303)
+        self.send_header("Location", to)
+        if cookie:
+            self.send_header("Set-Cookie", cookie)
+        self.send_header("Cache-Control", "no-store")
         self.end_headers()
-        self.wfile.write("Passord kreves.".encode())
-        return False
+
+    def login_page(self, error=False, status=200):
+        body = LOGIN_HTML.replace("{{ERROR}}", '<p class="err">Feil passord</p>' if error else "").encode()
+        self.send_response(status)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_POST(self):
+        if urllib.parse.urlparse(self.path).path != "/login" or not PASSWORD:
+            return self.send_error(405)
+        n = min(int(self.headers.get("Content-Length") or 0), 4096)
+        form = urllib.parse.parse_qs(self.rfile.read(n).decode("utf-8", "replace"))
+        given = (form.get("password") or [""])[0]
+        nxt = (form.get("next") or [""])[0]
+        nxt = nxt if re.fullmatch(r"#[A-Za-z0-9_-]{0,40}", nxt) else ""   # bare f.eks. #arbeidsvisning
+        if hmac.compare_digest(given.encode(), PASSWORD.encode()):
+            return self.redirect("/" + nxt, self.login_cookie(LOGIN_TOKEN, LOGIN_MAX_AGE))
+        time.sleep(1)  # bremser gjetting av passord
+        self.login_page(error=True, status=401)
 
     def do_HEAD(self):
         # bare helsesjekken svarer på HEAD; filer serveres aldri utenom do_GET
@@ -816,8 +875,14 @@ class Handler(SimpleHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(b"ok")
             return
-        if not self.authorized():
-            return
+        if url.path == "/login":
+            return self.redirect("/") if self.logged_in() else self.login_page()
+        if url.path == "/logout":
+            return self.redirect("/login", self.login_cookie("", 0))
+        if not self.logged_in():
+            if url.path.startswith("/api/"):
+                return self.send_json({"error": "login"}, 401)
+            return self.redirect("/login")   # nettleseren tar med #arbeidsvisning videre
         qs = urllib.parse.parse_qs(url.query)
         if url.path == "/api/punct":
             d = punct_detail((qs.get("cat") or [""])[0])
@@ -834,6 +899,16 @@ class Handler(SimpleHTTPRequestHandler):
             self.wfile.write(body)
             return
         if self.path in ("/", "/index.html"):
+            if PASSWORD:
+                # fornyer innloggingen ved hvert besøk, så den ikke går ut så lenge siden brukes
+                body = (HERE / "index.html").read_bytes()
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.send_header("Cache-Control", "no-store")
+                self.send_header("Set-Cookie", self.login_cookie(LOGIN_TOKEN, LOGIN_MAX_AGE))
+                self.end_headers()
+                self.wfile.write(body)
+                return
             self.path = "/index.html"
             return super().do_GET()
         self.send_error(404)
