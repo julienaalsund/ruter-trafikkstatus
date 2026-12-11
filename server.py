@@ -52,6 +52,12 @@ RT_CAUGHT_UP_MIN = 3      # "kjørt inn": meldingen sier forsinket, men sanntid 
 RT_MISMATCH_MIN = 5       # "stemmer ikke": avvik på minst 5 min ...
 RT_MISMATCH_SHARE = 0.4   # ... og minst 40 % av forsinkelsen meldingen oppgir
 
+# Avganger som mangler avviksmelding
+MISS_FOLLOWUP_MIN = 10    # forsinket til start minst så mye: "Følg opp med operatør"
+MISS_ACUTE_MIN = 20       # så lenge etter planlagt avgang uten melding: "Mangler avviksmelding"
+NORT_CHECK_SECONDS = 120  # hvor ofte avganger uten sanntid sjekkes i JourneyPlanner
+CANCEL_AHEAD_MIN = 60     # innstilte avganger varsles fra så lenge før planlagt avgang
+
 ET_URL = "https://api.entur.io/realtime/v1/rest/et?datasetId=RUT"
 SX_URL = "https://api.entur.io/realtime/v1/rest/sx?datasetId=RUT"
 GQL_URL = "https://api.entur.io/journey-planner/v3/graphql"
@@ -206,6 +212,62 @@ def resolve_stop_names(quay_ids):
             traceback.print_exc()
         for q in chunk:
             stop_name_cache.setdefault(q, None)
+
+
+# ---------------------------------------------------------------- Connect Bus
+
+CB_FILE = HERE / "connect_bus_lines.txt"
+cb_cache = {"mtime": None, "codes": set()}
+first_seen = {}          # meldings-id -> første gang serveren så den (ISO-tid)
+first_seen_ready = False # første henting etter oppstart: alt som finnes, regnes som "sett før"
+
+
+def connect_bus_lines():
+    """Linjenumrene i connect_bus_lines.txt. Leses på nytt når fila endres. Én linje per rad, # = kommentar."""
+    try:
+        mtime = CB_FILE.stat().st_mtime
+    except OSError:
+        return set()
+    if mtime != cb_cache["mtime"]:
+        codes = set()
+        for row in CB_FILE.read_text(encoding="utf-8").splitlines():
+            row = row.split("#", 1)[0]
+            codes |= {c for c in re.split(r"[\s,;]+", row) if c}
+        known = {l["code"] for l in lines_cache["lines"].values()}
+        unknown = sorted(codes - known) if known else []
+        if unknown:
+            print(f"Advarsel: {CB_FILE.name} har linjer som ikke finnes hos Ruter: {', '.join(unknown)}", flush=True)
+        cb_cache.update(mtime=mtime, codes=codes)
+    return cb_cache["codes"]
+
+
+def mark_connect_bus(situations, sx_xml, now):
+    """Merker meldinger på Connect Bus-linjer, husker når de ble sett første gang,
+    og lister alle Connect Bus-meldinger (også avsluttede) med opprettelsestid til telleren nederst."""
+    global first_seen_ready
+    cb = connect_bus_lines()
+    for sit in situations:
+        sit["connectBus"] = bool(cb & {l["code"] for l in sit["lines"]})
+        if sit["id"] not in first_seen:
+            first_seen[sit["id"]] = now.isoformat() if first_seen_ready else None
+        sit["firstSeen"] = first_seen[sit["id"]]
+    first_seen_ready = True
+
+    lines = lines_cache["lines"]
+    out = []
+    for s in ET.fromstring(sx_xml).iter(NS + "PtSituationElement"):
+        sid, created = text(s, "SituationNumber"), text(s, "CreationTime")
+        if not sid or not created:
+            continue
+        codes = {lines[e.text]["code"] for e in s.iter(NS + "LineRef") if e.text in lines}
+        if not codes & cb:
+            refs = [e.text for e in s.iter(NS + "VehicleJourneyRef") if e.text]
+            for j in resolve_journeys(refs).values() if refs else []:
+                if j and j["lineId"] in lines:
+                    codes.add(lines[j["lineId"]]["code"])
+        if codes & cb:
+            out.append([sid.rsplit("-", 1)[0] + "|" + (lang_text(s, "Summary") or ""), created])
+    return out
 
 
 line_stops_cache = {}  # linje-id -> (hentet-tid, sett med holdeplassnavn)
@@ -686,6 +748,169 @@ def check_realtime(et_xml, situations, now):
                 sit["rtFlag"] = {"kind": rt["flag"], "text": rt["text"], "short": rt["short"]}
 
 
+# ---------------------------------------------------------------- avganger som mangler avviksmelding
+
+nort_state = {"checked": 0, "candidates": []}   # avganger uten sanntid fra JourneyPlanner (sjekkes hvert NORT_CHECK_SECONDS)
+nort_detail = {}       # ServiceJourney-id -> stopp med tider fra JourneyPlanner
+first_quays = set()    # startholdeplasser for avganger som har sendt sanntid (samles fra SIRI-ET)
+rt_lines = set()       # linjer som har sendt sanntid (bare de sjekkes for "ingen sanntid")
+
+
+def covered_by_message(situations):
+    """Avganger og linjer som har en aktiv avviksmelding: meldinger på avgangen, eller på hele linjen (uten holdeplasser)."""
+    journeys, lines = set(), set()
+    for sit in situations:
+        if sit["status"] != "active":
+            continue
+        for j in sit.get("journeys") or []:
+            journeys.add(j["ref"])
+        if not sit.get("quays") and not sit.get("journeys"):
+            lines |= {l["code"] for l in sit["lines"]}
+    return journeys, lines
+
+
+def check_nort(et_refs, now):
+    """Avganger som etter planen skulle ha startet, men ikke har sanntid (JourneyPlanner realtime=false)."""
+    if time.time() - nort_state["checked"] < NORT_CHECK_SECONDS:
+        return
+    nort_state["checked"] = time.time()
+    start = (now - timedelta(minutes=90)).isoformat()
+    fields = ("{ estimatedCalls(startTime:$s, timeRange:%d, numberOfDepartures:60, includeCancelledTrips:true) "
+              "{ realtime cancellation stopPositionInPattern aimedDepartureTime serviceJourney { id line { id } } } }"
+              % ((90 - MISS_FOLLOWUP_MIN) * 60))
+    quays, found = sorted(first_quays), {}
+    for i in range(0, len(quays), 40):
+        chunk = quays[i:i + 40]
+        try:
+            q = "query($s:DateTime!){" + " ".join(f'q{k}: quay(id:"{qid}") {fields}' for k, qid in enumerate(chunk)) + "}"
+            data = graphql(q, {"s": start})
+        except Exception:
+            traceback.print_exc()
+            continue
+        for k in range(len(chunk)):
+            for e in (data.get(f"q{k}") or {}).get("estimatedCalls") or []:
+                sj = e.get("serviceJourney") or {}
+                if e.get("stopPositionInPattern") != 0 or e.get("realtime") or e.get("cancellation"):
+                    continue
+                if not sj.get("id") or sj["id"] in et_refs or (sj.get("line") or {}).get("id") not in rt_lines:
+                    continue
+                found[sj["id"]] = {"ref": sj["id"], "lineId": sj["line"]["id"], "aimed": e["aimedDepartureTime"]}
+    nort_state["candidates"] = list(found.values())
+    # stoppene for nye kandidater
+    for c in nort_state["candidates"]:
+        if c["ref"] in nort_detail:
+            continue
+        try:
+            d = graphql("query($id:String!){ serviceJourney(id:$id){ estimatedCalls { quay { id name } "
+                        "aimedDepartureTime aimedArrivalTime expectedDepartureTime realtime cancellation } } }", {"id": c["ref"]})
+            nort_detail[c["ref"]] = ((d.get("serviceJourney") or {}).get("estimatedCalls")) or []
+        except Exception:
+            traceback.print_exc()
+
+
+def missing_messages(et_xml, situations, now):
+    """
+    Avganger som trolig burde hatt en avviksmelding, men ikke har det:
+      late       - ikke startet, og minst MISS_FOLLOWUP_MIN min forsinket til start (planlagt avgang passert, eller forventet senere)
+      cancelled  - innstilt avgang
+      nort       - planlagt avgang passert med minst MISS_FOLLOWUP_MIN min, men ingen sanntid (mulig "sanntid ute av drift")
+    level: "followup" (Følg opp med operatør) eller "missing" (Mangler avviksmelding: over MISS_ACUTE_MIN min etter planlagt avgang,
+    og alltid for innstilte avganger).
+    """
+    lines = lines_cache["lines"]
+    cov_journeys, cov_lines = covered_by_message(situations)
+    root = ET.fromstring(et_xml)
+    out, et_refs, need_names = [], set(), set()
+
+    def lobj(line_id):
+        l = lines.get(line_id)
+        return {"code": l["code"], "colour": l["colour"], "textColour": l["textColour"]} if l else None
+
+    for evj in root.iter(NS + "EstimatedVehicleJourney"):
+        line_id = text(evj, "LineRef") or ""
+        ref_el = evj.find(f"{NS}FramedVehicleJourneyRef/{NS}DatedVehicleJourneyRef")
+        ref = ref_el.text if ref_el is not None else None
+        if not ref or line_id not in lines:
+            continue
+        et_refs.add(ref)
+        rc_el, ec_el = evj.find(NS + "RecordedCalls"), evj.find(NS + "EstimatedCalls")
+        rec = list(rc_el) if rc_el is not None else []
+        est = list(ec_el) if ec_el is not None else []
+        calls = rec + est
+        if not calls:
+            continue
+        rt_lines.add(line_id)
+        first_quays.add(text(calls[0], "StopPointRef"))
+        if ref in cov_journeys or lines[line_id]["code"] in cov_lines:
+            continue
+        f, last = calls[0], calls[-1]
+        aimed = parse_time(text(f, "AimedDepartureTime") or text(f, "AimedArrivalTime"))
+        end = parse_time(text(last, "AimedArrivalTime") or text(last, "AimedDepartureTime"))
+        if not aimed or (end and end < now):
+            continue
+        since = (now - aimed).total_seconds() / 60
+        if text(evj, "Cancellation") == "true":
+            if since < -CANCEL_AHEAD_MIN:
+                continue
+            kind, level, delay = "cancelled", "missing", None
+        else:
+            if rec:
+                continue   # har startet
+            expected = parse_time(text(f, "ExpectedDepartureTime") or text(f, "ExpectedArrivalTime"))
+            delay = (max(expected or now, now) - aimed).total_seconds() / 60
+            if delay < MISS_FOLLOWUP_MIN:
+                continue
+            kind = "late"
+            level = "missing" if since >= MISS_ACUTE_MIN else "followup"
+
+        def ci(c, recorded):
+            a = parse_time(text(c, "AimedDepartureTime") or text(c, "AimedArrivalTime"))
+            e = parse_time((text(c, "ActualDepartureTime") or text(c, "ActualArrivalTime")) if recorded else None) or \
+                parse_time(text(c, "ExpectedDepartureTime") or text(c, "ExpectedArrivalTime"))
+            q = text(c, "StopPointRef")
+            need_names.add(q)
+            return [q, a.isoformat() if a else None, e.isoformat() if e else None, recorded, text(c, "Cancellation") == "true"]
+        out.append({"ref": ref, "kind": kind, "level": level, "line": lobj(line_id),
+                    "dep": aimed.isoformat(), "since": round(since, 1), "delay": None if delay is None else round(delay, 1),
+                    "expected": calls and (text(f, "ExpectedDepartureTime") or None),
+                    "vehicle": text(evj, "VehicleRef"),
+                    "calls": [ci(c, True) for c in rec] + [ci(c, False) for c in est]})
+
+    # avganger uten sanntid (JourneyPlanner)
+    try:
+        check_nort(et_refs, now)
+    except Exception:
+        traceback.print_exc()
+    for c in nort_state["candidates"]:
+        if c["ref"] in et_refs or c["ref"] in cov_journeys or (lines.get(c["lineId"]) or {}).get("code") in cov_lines:
+            continue
+        aimed = parse_time(c["aimed"])
+        since = (now - aimed).total_seconds() / 60
+        det = nort_detail.get(c["ref"]) or []
+        end = parse_time((det[-1].get("aimedArrivalTime") or det[-1].get("aimedDepartureTime")) if det else None)
+        if since < MISS_FOLLOWUP_MIN or (end and end < now) or (not end and since > 90):
+            continue
+        if any(x.get("realtime") for x in det):
+            continue   # har fått sanntid siden sist
+        for x in det:
+            remember_quay({"id": x["quay"]["id"], "name": x["quay"]["name"]})
+        out.append({"ref": c["ref"], "kind": "nort", "level": "missing" if since >= MISS_ACUTE_MIN else "followup",
+                    "line": lobj(c["lineId"]), "dep": aimed.isoformat(), "since": round(since, 1), "delay": None,
+                    "expected": None, "vehicle": None,
+                    "calls": [[x["quay"]["id"], x.get("aimedDepartureTime") or x.get("aimedArrivalTime"), None, False,
+                               bool(x.get("cancellation"))] for x in det]})
+
+    resolve_stop_names(sorted(q for q in need_names if q))
+    for m in out:
+        for c in m["calls"]:
+            c[0] = stop_name_cache.get(c[0]) or c[0]
+        m["from"] = m["calls"][0][0] if m["calls"] else None
+        m["to"] = m["calls"][-1][0] if m["calls"] else None
+    order = {"missing": 0, "followup": 1}
+    out.sort(key=lambda m: (order[m["level"]], -m["since"]))
+    return out
+
+
 # ---------------------------------------------------------------- samle
 
 def build():
@@ -696,6 +921,8 @@ def build():
     punct = compute_punctuality(et_xml, now)
     situations = parse_situations(sx_xml, now)
     check_realtime(et_xml, situations, now)
+    cb_created = mark_connect_bus(situations, sx_xml, now)
+    missing = missing_messages(et_xml, situations, now)
 
     active = [s for s in situations if s["status"] == "active"]
     upcoming = [s for s in situations if s["status"] == "upcoming"]
@@ -734,7 +961,8 @@ def build():
     def slim(s):
         keys = ("id", "summary", "created", "versioned", "description", "advice", "detail", "severity", "reportType", "periods",
                 "progress", "source", "participant", "keywords", "reason", "otherLangs", "journeys", "coords",
-                "realtime", "rtFlag", "start", "end", "lines", "stops", "lineStopTotal", "stopsOnLine", "wholeLine")
+                "realtime", "rtFlag", "start", "end", "lines", "stops", "lineStopTotal", "stopsOnLine", "wholeLine",
+                "connectBus", "firstSeen")
         return {k: s[k] for k in keys} | {"stopCount": len(s["stops"])}
 
     # Pågående: nærmest ferdig først, deretter de uten sluttid (eldste først).
@@ -757,6 +985,8 @@ def build():
         "topStops": [{"name": n, "count": c} for n, c in top_stops],
         "active": [slim(s) for s in active_sorted],
         "upcoming": [slim(s) for s in upcoming_sorted],
+        "connectBusCreated": cb_created,
+        "missing": missing,               # avganger som trolig mangler avviksmelding   # [saksnøkkel, opprettet] – siden teller dem som er opprettet i dag
     }
 
 

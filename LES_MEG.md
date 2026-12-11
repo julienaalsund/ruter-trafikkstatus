@@ -80,6 +80,19 @@ Nederst i hvert felt står totalen: «Opprettet i dag» for Sist opprettet, «En
 
 Pågående meldinger uten sluttid som har vært aktive i over 7 dager får rød merkelapp.
 
+## Connect Bus
+Meldinger på linjene i `connect_bus_lines.txt` kan være opprettet automatisk fra Connect Bus via API, uten at noen hos oss får beskjed.
+Entur viser ikke hvordan en melding kom inn, så de markeres etter linje.
+- Merkelappen **CONNECT BUS** står på alle meldinger som gjelder minst én av linjene (også meldinger om én bestemt avgang).
+  I detaljpanelet står det at meldingen kan være opprettet automatisk.
+- **Storskjerm**: raden lyser gult de første 2 minuttene etter at dashbordet så den første gang (`CB_GLOW_MS` i `index.html`).
+  Meldinger som fantes da serveren startet, lyser ikke.
+- **Arbeidsvisning**: meldinger opprettet i dag lyser gult til du har klikket på dem. «Sett» huskes per nettleser.
+- Nederst til høyre: antall Connect Bus-saker opprettet i dag, også de som er avsluttet (så lenge Entur har dem med).
+  Avsluttede meldinger der Entur ikke lenger oppgir linje eller avgang, kan ikke telles.
+- Endre linjene i `connect_bus_lines.txt` (én per rad, `#` = kommentar). Fila leses på nytt når den lagres.
+  Linjer som ikke finnes hos Ruter, gir en advarsel i PowerShell-vinduet.
+
 ## Sjekk mot sanntid
 Meldinger som gjelder én bestemt avgang, for eksempel «Avgangen er ca. 22 minutter forsinket», sjekkes hvert minutt
 mot sanntidsdataene fra Entur (SIRI-ET). Forsinkelsen leses ut av teksten («ca. 22 minutter») og sammenlignes med
@@ -100,6 +113,23 @@ grønt når avgangen er i rute, gult fra 3 min, og rødt fra 5 min eller når de
 Linjen «🚌 Her nå» står mellom sist passerte og neste stopp, og stoppemønsteret er åpent når avgangen kjører.
 På kartet vises bussen, og strekningen den har kjørt er mørkere blå. Posisjonen er **beregnet** ut fra stopp og tider, ikke GPS.
 Grensene endres øverst i `server.py` (`RT_CAUGHT_UP_MIN`, `RT_MISMATCH_MIN`, `RT_MISMATCH_SHARE`).
+
+## Avganger som mangler avviksmelding
+Den røde stripa varsler også om avganger som trolig burde hatt en avviksmelding, men ikke har det:
+- **Forsinket til start**: avgangen har ikke gått fra første stopp, og er minst 10 min forsinket
+  (planlagt avgang passert med 10 min, eller forventet avgang 10 min eller mer etter planen).
+- **Innstilt**: avgangen er innstilt (varsles fra 60 min før planlagt avgang).
+- **Ingen sanntid**: planlagt avgang er passert med 10 min, men avgangen har ingen sanntid i JourneyPlanner. Enten kjører ikke bussen,
+  eller så er den ikke logget på vognløpet («sanntidsfeil ute av drift»). Sjekkes hvert 2. minutt for startholdeplassene til
+  avganger som har sendt sanntid, og bare for linjer som har sendt sanntid, så linjer uten sanntid ikke gir falske varsler.
+  Ruter sender ingen kjøretøyposisjoner til Entur, så en buss som kjører på feil vognløp kan ikke ses direkte.
+
+Fram til 20 min etter planlagt avgang står det **«Følg opp med operatør»**. Etter det, og alltid for innstilte avganger,
+står det **«Mangler avviksmelding»** (mørkere rødt, først i stripa). Varselet forsvinner når avgangen starter, får sanntid,
+får en avviksmelding eller er ferdig etter planen. En avviksmelding teller når den er aktiv og gjelder avgangen, eller hele linjen
+(uten bestemte holdeplasser). Meldinger på enkelte holdeplasser teller ikke.
+I Arbeidsvisning kan du klikke på varselet for å se hvorfor, kjøretøy, tur-ID og stoppene.
+Grensene endres øverst i `server.py` (`MISS_FOLLOWUP_MIN`, `MISS_ACUTE_MIN`, `CANCEL_AHEAD_MIN`, `NORT_CHECK_SECONDS`).
 
 ## Storskjerm og Arbeidsvisning
 Siden starter alltid i **Storskjerm** (laget for 1920×1080, men strekkes så den fyller hele skjermen; blar ikke). Musepekeren vises når musa beveges, og skjules igjen etter 3 sek uten bevegelse (`CURSOR_HIDE_MS` i `index.html`).
