@@ -67,14 +67,20 @@ Ruter lager ofte én sak som Entur sender som flere meldinger, én per linje (sa
 Disse slås sammen til én rad med alle linjemerkene og «N meldinger», og totalene teller saker.
 I detaljpanelet vises det som er likt én gang, og under «Meldingene i saken» står det som er ulikt for hver melding.
 
-Siden viser seks felt samtidig, med opptil 5 meldinger i hvert:
+Øverst ligger tre felt. I Storskjerm viser de så mange meldinger som får plass:
 - **Sist opprettet**: pågående og kommende, nyeste først (opprettelsestid fra Entur).
-- **Vises på flest holdeplasser**: pågående meldinger som dekker minst 2/3 av linjens holdeplasser, flest stopp først.
-- **Vises ikke på noen holdeplasser**: meldinger som ikke er koblet til noen holdeplass (de kan fortsatt vises i appen eller i kjøretøy).
 - **Ender snarest**: pågående meldinger med sluttid, den som slutter først øverst.
 - **Starter snarest**: kommende meldinger, den som starter først øverst.
-- **I rute** (nede til høyre): % i rute siste time for T-bane, trikk, bybuss, regionbuss og båt. Kan byttes til
-  **Flest saker nå** (de 5 linjene og holdeplassene med flest pågående saker) med `SIXTH_PANEL`.
+
+Under dem, over hele bredden, ligger **I rute**: % i rute siste time for T-bane, trikk, bybuss, regionbuss og båt.
+Med `SIXTH_PANEL = "saker"` står **Flest saker nå** der i stedet (de 5 linjene og holdeplassene med flest pågående saker).
+
+Disse to feltene er skjult. Sett `SHOW_WIDE_NONE = true` for å få dem tilbake, i den gamle 3×2-oppstillingen med 5 meldinger per felt:
+- **Vises på flest holdeplasser**: pågående meldinger som dekker minst 2/3 av linjens holdeplasser, flest stopp først.
+- **Vises ikke på noen holdeplasser**: meldinger som ikke er koblet til noen holdeplass (de kan fortsatt vises i appen eller i kjøretøy).
+
+Helt til høyre på hver melding står RuterLogg-nummeret, for eksempel **RL 78889** for `RUT:SituationNumber:2026-78889-1`.
+Sammenslåtte saker viser sakens felles nummer. Meldinger uten slikt nummer (for eksempel `SM-…`) får ikke noe RL-nummer.
 
 Nederst i hvert felt står totalen: «Opprettet i dag» for Sist opprettet, «Ender i dag» for Ender snarest, og «Totalt» for de andre.
 
@@ -136,9 +142,9 @@ Siden starter alltid i **Storskjerm** (laget for 1920×1080, men strekkes så de
 Bytt med bryteren øverst til høyre, eller åpne **http://localhost:8000/#arbeidsvisning** direkte (fint som bokmerke på laptop).
 
 I **Arbeidsvisning**:
-- tilpasser siden seg skjermstørrelsen og kan rulles
-- blar du 5 og 5 i hvert felt med ▲ ▼
-- klikker du på en melding for å åpne detaljpanelet til høyre (det legger seg over feltet «Flest saker nå»). Panelet viser:
+- tilpasser siden seg skjermstørrelsen. På bred skjerm (tre kolonner) fyller den vinduet: «I rute» ligger nederst, og feltene viser så mange meldinger per side som får plass. På smalere skjerm kan siden rulles, og det vises 5 per side.
+- blar du side for side i hvert felt med ▲ ▼
+- klikker du på en melding for å åpne detaljpanelet til høyre. Panelet viser:
   - et lite oversiktskart med holdeplassene som har meldingen, og målestokk. Gjelder meldingen én avgang, vises ruten i blått.
     Kartrutene er grå kart fra Kartverket og hentes av nettleseren. Uten nett vises bare prikkene.
   - beskrivelse, detaljer og råd til reisende
@@ -164,7 +170,8 @@ Siden oppdateres fortsatt hvert 30. sekund, og den åpne meldingen og sidene du 
 
 ## Innstillinger (øverst i scriptet i `index.html`)
 - `SHOW_CARDS = false`: de store boksene med «% i rute» øverst er skjult. Sett til `true` for å vise dem igjen (da vises 3 meldinger per felt).
-- `SIXTH_PANEL = "irute"`: feltet nede til høyre viser % i rute. Sett til `"saker"` for å vise «Flest saker nå» igjen.
+- `SHOW_WIDE_NONE = false`: «Vises på flest holdeplasser» og «Vises ikke på noen holdeplasser» er skjult. `true` gir dem og den gamle oppstillingen tilbake.
+- `SIXTH_PANEL = "irute"`: raden nederst viser % i rute. Sett til `"saker"` for å vise «Flest saker nå» igjen.
 - `UNSURE = ["metro", "water"]`: transportmidler med usikre sanntidsdata (vises stiplet og svakere).
 - `WIDE_SHARE = 2 / 3`: terskelen for «Vises på flest holdeplasser».
 - `OLD_DAYS = 7`: når en melding uten sluttid regnes som gammel.

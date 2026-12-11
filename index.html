@@ -29,15 +29,17 @@
   .hpill.up { background: #173a5a; color: var(--blue); }
   .dv .t .rtw { flex: none; font-size: 12px; font-weight: 600; color: #ffd2cf; background: #6b2622; border-radius: 8px; padding: 1px 8px; }
   .rtbar { flex: none; display: flex; align-items: center; gap: 10px; min-width: 0; overflow: hidden; white-space: nowrap;
-           background: #4a1d1a; border: 1px solid #8a332d; border-radius: 8px; padding: 4px 12px; color: #ffd2cf; font-size: 14px; }
+           background: #4a1d1a; border: 1px solid #8a332d; border-radius: 8px; padding: 8px 14px; color: #ffd2cf; font-size: 19px; }
   body.has-rt:not(.work) main { gap: 10px; }
   body.has-rt:not(.work) .dv { height: 59px; }
   body.has-rt:not(.work) .panel .list { gap: 5px; }
   body.has-rt:not(.work) .pl { gap: 4px; }
   body.has-rt:not(.work) .pr { padding-top: 5px; padding-bottom: 5px; }
   .rtbar .rth { font-weight: 700; flex: none; }
-  .rtbar .rti { display: flex; align-items: center; gap: 7px; background: #6b2622; border-radius: 6px; padding: 2px 10px 2px 5px; min-width: 0; flex: 0 1 auto; }
-  .rtbar .rti .badge { height: 22px; min-width: 26px; font-size: 13px; }
+  .rtbar .rti { display: flex; align-items: center; gap: 8px; background: #6b2622; border-radius: 6px; padding: 4px 12px 4px 5px; min-width: 0; flex: 0 1 auto; }
+  .rtbar .rti .badge { height: 28px; min-width: 32px; font-size: 16px; }
+  body.work .rtbar { font-size: 16px; padding: 6px 12px; }
+  body.work .rtbar .rti .badge { height: 24px; min-width: 28px; font-size: 14px; }
   .rtbar .rti b { flex: none; }
   .rtbar .rti .rtt { overflow: hidden; text-overflow: ellipsis; opacity: .85; min-width: 0; }
   .rtbar .rtmore { flex: none; opacity: .8; }
@@ -119,7 +121,31 @@
   #drawer .rcalls .o { opacity: .55; }
 
   /* ---- Avviksvisninger ---- */
-  .grid { flex: 1; display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: 1fr 1fr; gap: 16px; min-height: 0; }
+  /* Standard: tre felt øverst, «I rute» (eller «Flest saker nå») som lav rad over hele bredden under.
+     SHOW_WIDE_NONE = true (body.wn) gir den gamle 3×2-oppstillingen. */
+  .grid { flex: 1; display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: minmax(0, 1fr) auto; gap: 16px; min-height: 0; }
+  body.wn .grid { grid-template-rows: 1fr 1fr; }
+  body.wn #pWide { order: 1; } body.wn #pNone { order: 2; } body.wn .grid > :nth-child(2) { order: 3; }
+  body.wn .grid > :nth-child(3) { order: 4; } body.wn .grid > .wide-row { order: 5; }
+  body:not(.wn) .grid > .wide-row { grid-column: 1 / -1; padding-top: 12px; padding-bottom: 14px; }
+  body:not(.wn) .grid > .wide-row .total { display: none; }
+  body:not(.wn) #punct { flex-direction: row; flex-wrap: wrap; gap: 12px; }
+  body:not(.wn) #punct .pr { flex: 1 1 240px; min-width: 0; }
+  body:not(.wn) #pTop .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  body:not(.wn):not(.work) .panel .list { flex: 1; min-height: 0; overflow: hidden; }
+  /* Arbeidsvisning på bred skjerm: siden fyller vinduet, «I rute» nederst, feltene viser så mange avvik som får plass per side */
+  @media (min-width: 1351px) {
+    body.work:not(.wn) #stage { height: 100vh; min-height: 720px; }
+    body.work:not(.wn) main { min-height: 0; }
+    body.work:not(.wn) .grid { grid-template-rows: minmax(0, 1fr) auto; }
+    body.work:not(.wn) .panel { overflow: hidden; }
+    body.work:not(.wn) .panel .list { flex: 1; min-height: 0; overflow: hidden; }
+  }
+  /* RuterLogg-nummer helt til høyre på hvert avvik, lenke til saken i RuterLogg */
+  .rl { flex: none; margin-left: auto; font-size: 13px; font-weight: 500; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap;
+        text-decoration: none; border-radius: 4px; padding: 1px 5px; }
+  a.rl:hover { background: #454b57; color: var(--text); text-decoration: underline; }
+  #drawer .db .kv .rl { margin-left: 0; padding: 0; font-size: inherit; color: var(--blue); }
   .panel { background: var(--panel); border-radius: 8px; padding: 18px 20px; display: flex; flex-direction: column; min-height: 0; overflow: hidden;
            border-top: 4px solid var(--accent, var(--muted)); }
   .panel h2 { font-size: 22px; font-weight: 600; display: flex; align-items: center; gap: 10px; margin-bottom: 4px; color: var(--accent); }
@@ -305,20 +331,21 @@
   <div id="error"></div>
   <main>
     <section class="cards" id="cards"></section>
-    <section class="rtbar" id="rtBar"></section>
+    <section class="rtbar" id="rtBar" style="display:none"></section>
     <section class="grid">
       <div class="panel" style="--accent:var(--purple)"><h2>Sist opprettet <span class="hint">nyeste først</span><span class="nav" id="nvNew"></span></h2><div class="list" id="vNew"></div><div class="total" id="tNew"></div></div>
-      <div class="panel" style="--accent:var(--yellow)"><h2>Vises på flest holdeplasser <span class="hint" id="wideHint"></span><span class="nav" id="nvWide"></span></h2><div class="list" id="vWide"></div><div class="total" id="tWide"></div></div>
-      <div class="panel" style="--accent:var(--red)"><h2>Vises ikke på noen holdeplasser <span class="nav" id="nvNone"></span></h2><div class="list" id="vNone"></div><div class="total" id="tNone"></div></div>
       <div class="panel" style="--accent:var(--orange)"><h2>Ender snarest <span class="hint">pågående</span><span class="nav" id="nvEnd"></span></h2><div class="list" id="vEnd"></div><div class="total" id="tEnd"></div></div>
       <div class="panel" style="--accent:var(--blue)"><h2>Starter snarest <span class="hint">kommende</span><span class="nav" id="nvStart"></span></h2><div class="list" id="vStart"></div><div class="total" id="tStart"></div></div>
-      <div class="panel" id="pTop" style="--accent:var(--muted)"><h2>Flest saker nå <span class="hint">pågående</span></h2>
+      <!-- Skjules med SHOW_WIDE_NONE = false -->
+      <div class="panel" id="pWide" style="--accent:var(--yellow)"><h2>Vises på flest holdeplasser <span class="hint" id="wideHint"></span><span class="nav" id="nvWide"></span></h2><div class="list" id="vWide"></div><div class="total" id="tWide"></div></div>
+      <div class="panel" id="pNone" style="--accent:var(--red)"><h2>Vises ikke på noen holdeplasser <span class="nav" id="nvNone"></span></h2><div class="list" id="vNone"></div><div class="total" id="tNone"></div></div>
+      <div class="panel wide-row" id="pTop" style="--accent:var(--muted)"><h2>Flest saker nå <span class="hint">pågående</span></h2>
         <div class="stats">
           <div><h3>Linjer</h3><div id="topLines"></div></div>
           <div><h3>Holdeplasser</h3><div id="topStops"></div></div>
         </div>
       </div>
-      <div class="panel" id="pPunct" style="--accent:var(--green)"><h2>I rute <span class="hint">siste time</span></h2>
+      <div class="panel wide-row" id="pPunct" style="--accent:var(--green)"><h2>I rute <span class="hint" id="punctHint">siste time</span></h2>
         <div class="pl" id="punct"></div><div class="total" id="tPunct"></div>
       </div>
     </section>
@@ -331,6 +358,7 @@
 // ---- Innstillinger ----
 const SHOW_CARDS = false;     // true = vis de store boksene med % i rute øverst
 const SIXTH_PANEL = "irute";  // feltet nede til høyre: "irute" = % i rute per transportmiddel, "saker" = Flest saker nå
+const SHOW_WIDE_NONE = false; // true = vis «Vises på flest holdeplasser» og «Vises ikke på noen holdeplasser» (gammel 3×2-oppstilling)
 const UNSURE = ["metro", "water"];
 const CB_GLOW_MS = 2 * 60 * 1000; // Storskjerm: nye Connect Bus-meldinger lyser gult så lenge etter at de kom inn // sanntidsdata som ikke er helt til å stole på (vises stiplet og svakere)
 const ROWS = SHOW_CARDS ? 3 : 5; // antall meldinger per felt (færre når boksene vises)
@@ -352,7 +380,7 @@ function setMode() {
   document.querySelectorAll("#toggle button").forEach(b => b.classList.toggle("on", (b.dataset.mode === "work") === work));
   if (!work) closeDrawer();
   fit();
-  if (data) renderViews();
+  if (data) { renderViews(); requestAnimationFrame(() => trimLists()); }
 }
 addEventListener("hashchange", setMode);
 document.getElementById("toggle").addEventListener("click", e => {
@@ -387,6 +415,9 @@ addEventListener("mousedown", wake);
 wake();
 
 document.getElementById("cards").style.display = SHOW_CARDS ? "" : "none";
+document.body.classList.toggle("wn", SHOW_WIDE_NONE);
+document.getElementById("pWide").style.display = document.getElementById("pNone").style.display = SHOW_WIDE_NONE ? "" : "none";
+if (!SHOW_WIDE_NONE) document.getElementById("punctHint").textContent = "siste time · under 3 min forsinket, ikke for tidlig";
 document.getElementById("pTop").style.display = SIXTH_PANEL === "saker" ? "" : "none";
 document.getElementById("pPunct").style.display = SIXTH_PANEL === "irute" ? "" : "none";
 document.getElementById("footer").innerHTML = (SHOW_CARDS || SIXTH_PANEL === "irute"
@@ -478,6 +509,16 @@ function renderCards() {
 const MERGE_FIELDS = ["description", "detail", "advice", "periods", "stops", "reportType", "severity", "reason",
                       "progress", "source", "keywords", "participant", "created", "otherLangs"];
 const baseId = id => String(id || "").replace(/-\d+$/, "");
+// RuterLogg: RUT:SituationNumber:2026-78889-1 → «RL 78889», lenke …/case/2026-78889 (bakerste tall fjernes)
+const RL_URL = "https://ruterlogg.transhub.io/case/";
+function rlInfo(s) {
+  const m = /SituationNumber:(\d{4})-(\d+)/.exec(s.caseId || s.id || "");
+  return m ? {no: m[2], url: RL_URL + m[1] + "-" + m[2]} : null;
+}
+function rlLink(s) {
+  const r = rlInfo(s);
+  return r ? `<a class="rl" href="${esc(r.url)}" target="_blank" rel="noopener" title="Åpne saken i RuterLogg">RL ${esc(r.no)}</a>` : "";
+}
 function groupSituations(list, status) {
   const groups = new Map();
   for (const m of list) {
@@ -570,14 +611,39 @@ function cbMarkSeen(s) {
   cbSave();
 }
 
+// RuterLogg-lenke: se rlLink() øverst. Meldinger uten saksnummer (f.eks. SM-…) får ingenting.
+
 function row(s, meta) {
   const sel = work && s.id === selectedId ? " sel" : "";
   const cb = s.connectBus ? `<span class="cbt" title="Linje fra Connect Bus – kan være opprettet automatisk">CONNECT BUS</span>` : "";
-  return `<div class="dv${sel}${cbNew(s, new Date()) ? " cbnew" : ""}" data-id="${esc(s.id)}"><div class="t">${badges(s.lines)}<span class="s">${esc(s.summary)}</span>${s.members ? `<span class="multi">${s.members.length} meldinger</span>` : ""}${cb}${s.rtFlag ? `<span class="rtw" title="${esc(s.rtFlag.text)}">⚠ ${esc(s.rtFlag.short)}</span>` : ""}</div><div class="m">${meta}</div></div>`;
+  return `<div class="dv${sel}${cbNew(s, new Date()) ? " cbnew" : ""}" data-id="${esc(s.id)}"><div class="t">${badges(s.lines)}<span class="s">${esc(s.summary)}</span>${s.members ? `<span class="multi">${s.members.length} meldinger</span>` : ""}${cb}${s.rtFlag ? `<span class="rtw" title="${esc(s.rtFlag.text)}">⚠ ${esc(s.rtFlag.short)}</span>` : ""}${rlLink(s)}</div><div class="m">${meta}</div></div>`;
 }
+// Storskjerm: så mange meldinger som får plass i feltet (gammel oppstilling: fast ROWS)
+// Arbeidsvisning fyller vinduet bare på bred skjerm (tre kolonner); ellers 5 per side som før
+const wideWork = () => work && !SHOW_WIDE_NONE && matchMedia("(min-width: 1351px)").matches;
+function rowsFit(id) {
+  if (work) return wideWork() ? Math.max(3, Math.floor((document.getElementById(id).clientHeight + 7) / (64 + 7))) : 5;
+  if (SHOW_WIDE_NONE || SHOW_CARDS) return ROWS;
+  const rt = document.body.classList.contains("has-rt"), h = document.getElementById(id).clientHeight;
+  const rowH = rt ? 59 : 64, gap = rt ? 5 : 7;
+  return Math.max(1, Math.floor((h + gap) / (rowH + gap)));
+}
+function trimList(el) {
+  if (work || SHOW_WIDE_NONE || SHOW_CARDS) return;
+  while (el.children.length > 1 && el.scrollHeight > el.clientHeight + 1) el.lastElementChild.remove();
+}
+// Etter tegning: Storskjerm fjerner rader som ikke fikk plass. Arbeidsvisning tegner på nytt én gang
+// (sidetallene må stemme), siden høyden kan endre seg litt etter første tegning.
+function trimLists(again = true) {
+  const lists = [...document.querySelectorAll(".panel .list")].filter(l => l.offsetParent);
+  if (!work) return lists.forEach(trimList);
+  if (again && wideWork() && lists.some(l => l.scrollHeight > l.clientHeight + 1)) { renderViews(); trimLists(false); }
+}
+let workResize = 0;
+addEventListener("resize", () => { if (!work || !data) return; clearTimeout(workResize); workResize = setTimeout(() => { renderViews(); requestAnimationFrame(() => trimLists()); }, 150); });
 function fill(id, items, metaFn, emptyText) {
   const now = new Date();
-  const per = work ? 5 : ROWS;
+  const per = rowsFit(id);
   const nPages = Math.max(1, Math.ceil(items.length / per));
   const page = work ? Math.min(pages[id] || 0, nPages - 1) : 0;
   pages[id] = page;
@@ -586,6 +652,8 @@ function fill(id, items, metaFn, emptyText) {
   document.getElementById(id).innerHTML = items.length
     ? items.slice(from, from + per).map(s => row(s, metaFn(s, now))).join("")
     : `<div class="empty">${emptyText}</div>`;
+  // Storskjerm: fjern rader som likevel ikke fikk plass (ingen halve rader nederst)
+  trimList(document.getElementById(id));
   const nav = document.getElementById("n" + id);
   if (nav) nav.innerHTML = items.length > per
     ? `<button data-panel="${id}" data-dir="-1" ${page === 0 ? "disabled" : ""} title="Forrige">▲</button>` +
@@ -599,6 +667,31 @@ function renderViews() {
   const upcoming = groupSituations(data.upcoming, "upcoming");
   const all = [...active, ...upcoming];
   byId = Object.fromEntries(all.map(s => [s.id, s]));
+
+  // Rød stripe over feltene, bare når noe må følges opp: avganger uten avviksmelding og meldinger som ikke stemmer med sanntid.
+  // Storskjerm viser maks BAR_MAX varsler, Arbeidsvisning alle (og der kan de klikkes på).
+  const rtList = all.filter(s => s.rtFlag);
+  const miss = data.missing || [];
+  const sel = id => work && id === selectedId ? " sel" : "";
+  const items = [
+    ...miss.filter(m => m.level === "missing").map(m => ["Mangler avviksmelding",
+      `<span class="rti acute${sel("miss:" + m.ref)}" data-id="miss:${esc(m.ref)}">${m.line ? badge(m.line) : ""}<span class="rtt">${esc(missText(m))}</span></span>`]),
+    ...miss.filter(m => m.level === "followup").map(m => ["Følg opp med operatør",
+      `<span class="rti${sel("miss:" + m.ref)}" data-id="miss:${esc(m.ref)}">${m.line ? badge(m.line) : ""}<span class="rtt">${esc(missText(m))}</span></span>`]),
+    ...rtList.map(s => ["Stemmer ikke med sanntid",
+      `<span class="rti${sel(s.id)}" data-id="${esc(s.id)}" title="${esc(s.summary)}">${badges(s.lines, 2)}<b>${esc(s.rtFlag.short)}</b><span class="rtt">${esc(s.rtFlag.text.replace(/^[^:]+:\s*/, ""))}</span></span>`]),
+  ];
+  const bar = document.getElementById("rtBar");
+  bar.style.display = items.length ? "" : "none";
+  document.body.classList.toggle("has-rt", items.length > 0);
+  const BAR_MAX = work ? items.length : 4;
+  let barHtml = "", group = null;
+  for (const [g, html] of items.slice(0, BAR_MAX)) {
+    if (g !== group) { barHtml += `<span class="rth${g === "Mangler avviksmelding" ? " acute" : ""}">⚠ ${g}</span>`; group = g; }
+    barHtml += html;
+  }
+  bar.innerHTML = barHtml + (items.length > BAR_MAX ? `<span class="rtmore">+${items.length - BAR_MAX} til</span>` : "");
+
   const t = x => x ? Date.parse(x) : 0;
   const byCreatedDesc = (a, b) => t(b.created) - t(a.created);
 
@@ -645,29 +738,6 @@ function renderViews() {
   }, "Ingen kommende meldinger.");
   total("tStart", "Totalt", starting.length);
 
-  // Rød stripe over feltene, bare når noe må følges opp: avganger uten avviksmelding og meldinger som ikke stemmer med sanntid.
-  // Storskjerm viser maks BAR_MAX varsler, Arbeidsvisning alle (og der kan de klikkes på).
-  const rtList = all.filter(s => s.rtFlag);
-  const miss = data.missing || [];
-  const sel = id => work && id === selectedId ? " sel" : "";
-  const items = [
-    ...miss.filter(m => m.level === "missing").map(m => ["Mangler avviksmelding",
-      `<span class="rti acute${sel("miss:" + m.ref)}" data-id="miss:${esc(m.ref)}">${m.line ? badge(m.line) : ""}<span class="rtt">${esc(missText(m))}</span></span>`]),
-    ...miss.filter(m => m.level === "followup").map(m => ["Følg opp med operatør",
-      `<span class="rti${sel("miss:" + m.ref)}" data-id="miss:${esc(m.ref)}">${m.line ? badge(m.line) : ""}<span class="rtt">${esc(missText(m))}</span></span>`]),
-    ...rtList.map(s => ["Stemmer ikke med sanntid",
-      `<span class="rti${sel(s.id)}" data-id="${esc(s.id)}" title="${esc(s.summary)}">${badges(s.lines, 2)}<b>${esc(s.rtFlag.short)}</b><span class="rtt">${esc(s.rtFlag.text.replace(/^[^:]+:\s*/, ""))}</span></span>`]),
-  ];
-  const bar = document.getElementById("rtBar");
-  bar.style.display = items.length ? "" : "none";
-  document.body.classList.toggle("has-rt", items.length > 0);
-  const BAR_MAX = work ? items.length : 4;
-  let barHtml = "", group = null;
-  for (const [g, html] of items.slice(0, BAR_MAX)) {
-    if (g !== group) { barHtml += `<span class="rth${g === "Mangler avviksmelding" ? " acute" : ""}">⚠ ${g}</span>`; group = g; }
-    barHtml += html;
-  }
-  bar.innerHTML = barHtml + (items.length > BAR_MAX ? `<span class="rtmore">+${items.length - BAR_MAX} til</span>` : "");
   // Teller nederst: Connect Bus-saker opprettet i dag (også avsluttede, så lenge Entur har dem)
   const cbDay = dayKey(new Date());
   const cbToday = new Set((data.connectBusCreated || []).filter(([, c]) => dayKey(new Date(c)) === cbDay).map(([k]) => k)).size;
@@ -1018,8 +1088,8 @@ function renderDrawer() {
   const kv = [
     ["Opprettet", fmt(V.created)], ["Sist endret", V.versioned && fmt(V.versioned)],
     ["Type", V.reportType], ["Alvorlighet", V.severity], ["Årsak", V.reason], ["Status", V.progress],
-    ["Kilde", V.source], ["Nøkkelord", V.keywords], ["Aktør", V.participant], ["Saksnummer", multi ? `${s.caseId} (${s.members.length} meldinger)` : s.id],
-  ].filter(([, v]) => v).map(([k, v]) => `<span>${k}</span><span>${k === "Opprettet" || k === "Sist endret" ? v : esc(v)}</span>`).join("");
+    ["Kilde", V.source], ["Nøkkelord", V.keywords], ["Aktør", V.participant], ["RuterLogg", rlLink(s)], ["Saksnummer", multi ? `${s.caseId} (${s.members.length} meldinger)` : s.id],
+  ].filter(([, v]) => v).map(([k, v]) => `<span>${k}</span><span>${k === "Opprettet" || k === "Sist endret" || k === "RuterLogg" ? v : esc(v)}</span>`).join("");
 
   const box = (title, body) => `<section class="box">${title ? `<h4>${title}</h4>` : ""}${body}</section>`;
   const hasMap = (s.coords || []).length || (s.journeys || []).some(j => j.calls.some(c => c[2] != null));
@@ -1192,6 +1262,7 @@ function renderCatDrawer(el) {
 }
 
 document.addEventListener("click", e => {
+  if (e.target.closest("a.rl")) return;   // RuterLogg-lenken åpner saken i ny fane, ikke detaljpanelet
   if (!work) return;
   const nb = e.target.closest(".nav button");
   if (nb) {
@@ -1273,7 +1344,7 @@ async function load() {
     else err.style.display = "none";
     if (j.data) {
       data = j.data;
-      renderCards(); renderViews(); renderDrawer(); renderUpdated();
+      renderCards(); renderViews(); renderDrawer(); renderUpdated(); requestAnimationFrame(() => trimLists());
     }
   } catch (e) {
     const err = document.getElementById("error");
