@@ -59,6 +59,7 @@ NORT_CHECK_SECONDS = 120  # hvor ofte avganger uten sanntid sjekkes i JourneyPla
 CANCEL_AHEAD_MIN = 60     # innstilte avganger varsles fra så lenge før planlagt avgang
 NEW_TIME_MIN = 1          # forventet avgang fra første stopp minst så mye etter planen = avgangen har fått ny tid
 NEW_TIME_GRACE_MIN = 2    # den nye tiden regnes som passert så lenge etter, uten at avgangen har kjørt
+NEXT_TRIP_LATE_MIN = 20   # "rekker trolig ikke neste tur": forrige tur ventes fram minst så lenge etter at neste tur skal gå
 
 ET_URL = "https://api.entur.io/realtime/v1/rest/et?datasetId=RUT"
 SX_URL = "https://api.entur.io/realtime/v1/rest/sx?datasetId=RUT"
@@ -243,13 +244,17 @@ def connect_bus_lines():
     return cb_cache["codes"]
 
 
+RL_NUMBER_RE = re.compile(r"SituationNumber:\d{4}-\d+")   # RuterLogg-saksnummer, f.eks. RUT:SituationNumber:2026-78889-1
+
+
 def mark_connect_bus(situations, sx_xml, now):
-    """Merker meldinger på Connect Bus-linjer, husker når de ble sett første gang,
-    og lister alle Connect Bus-meldinger (også avsluttede) med opprettelsestid til telleren nederst."""
+    """Merker meldinger som trolig er kommet inn via API fra Connect Bus: på en Connect Bus-linje og uten
+    RuterLogg-nummer (f.eks. SM-<uuid>). Manuelle meldinger med RL-nummer merkes ikke.
+    Husker når meldingene ble sett første gang, og lister API-meldingene (også avsluttede) til telleren nederst."""
     global first_seen_ready
     cb = connect_bus_lines()
     for sit in situations:
-        sit["connectBus"] = bool(cb & {l["code"] for l in sit["lines"]})
+        sit["connectBus"] = bool(cb & {l["code"] for l in sit["lines"]}) and not RL_NUMBER_RE.search(sit["id"] or "")
         if sit["id"] not in first_seen:
             first_seen[sit["id"]] = now.isoformat() if first_seen_ready else None
         sit["firstSeen"] = first_seen[sit["id"]]
@@ -259,7 +264,7 @@ def mark_connect_bus(situations, sx_xml, now):
     out = []
     for s in ET.fromstring(sx_xml).iter(NS + "PtSituationElement"):
         sid, created = text(s, "SituationNumber"), text(s, "CreationTime")
-        if not sid or not created:
+        if not sid or not created or RL_NUMBER_RE.search(sid):
             continue
         codes = {lines[e.text]["code"] for e in s.iter(NS + "LineRef") if e.text in lines}
         if not codes & cb:
@@ -268,7 +273,7 @@ def mark_connect_bus(situations, sx_xml, now):
                 if j and j["lineId"] in lines:
                     codes.add(lines[j["lineId"]]["code"])
         if codes & cb:
-            out.append([sid.rsplit("-", 1)[0] + "|" + (lang_text(s, "Summary") or ""), created])
+            out.append([sid, created])   # API-meldinger har unik ID (SM-<uuid>), så hver melding telles
     return out
 
 
@@ -769,13 +774,14 @@ rt_lines = set()       # linjer som har sendt sanntid (bare de sjekkes for "inge
 
 
 def covered_by_message(situations):
-    """Avganger og linjer som har en aktiv avviksmelding: meldinger på avgangen, eller på hele linjen (uten holdeplasser)."""
+    """Avganger og linjer som har en avviksmelding: meldinger på avgangen (aktive eller kommende – de gjelder ofte først
+    fra avgangstiden), eller aktive meldinger på hele linjen (uten holdeplasser)."""
     journeys, lines = set(), set()
     for sit in situations:
-        if sit["status"] != "active":
-            continue
         for j in sit.get("journeys") or []:
             journeys.add(j["ref"])
+        if sit["status"] != "active":
+            continue
         if not sit.get("quays") and not sit.get("journeys"):
             lines |= {l["code"] for l in sit["lines"]}
     return journeys, lines
@@ -828,6 +834,8 @@ def missing_messages(et_xml, situations, now):
                    den er minst MISS_ACUTE_MIN min etter planen.  reason: notime | passed | bigdelay
       cancelled  - innstilt avgang
       nort       - planlagt avgang passert med minst MISS_FOLLOWUP_MIN min, men ingen sanntid (mulig "sanntid ute av drift")
+      nexttrip   - samme kjøretøy (VehicleRef) kjører en tur som ventes fram for sent til at det rekker sin neste tur
+                   (fram minst NEXT_TRIP_LATE_MIN min etter at neste tur skal gå). Alltid "followup".
     level: "followup" (Følg opp med operatør) eller "missing" (Mangler avviksmelding: over MISS_ACUTE_MIN min etter planlagt avgang,
     og alltid for innstilte avganger).
     """
@@ -839,6 +847,26 @@ def missing_messages(et_xml, situations, now):
     def lobj(line_id):
         l = lines.get(line_id)
         return {"code": l["code"], "colour": l["colour"], "textColour": l["textColour"]} if l else None
+
+    def ci(c, recorded):
+        a = parse_time(text(c, "AimedDepartureTime") or text(c, "AimedArrivalTime"))
+        e = parse_time((text(c, "ActualDepartureTime") or text(c, "ActualArrivalTime")) if recorded else None) or \
+            parse_time(text(c, "ExpectedDepartureTime") or text(c, "ExpectedArrivalTime"))
+        q = text(c, "StopPointRef")
+        need_names.add(q)
+        return [q, a.isoformat() if a else None, e.isoformat() if e else None, recorded, text(c, "Cancellation") == "true"]
+
+    by_vehicle = {}   # kjøretøy -> turene det står på i sanntid (for «rekker trolig ikke neste tur»)
+
+    def rtc(c, recorded):
+        """[quay, rute, sanntid, avvik (min), passert, innstilt] for nåværende tur"""
+        a = parse_time(text(c, "AimedDepartureTime") or text(c, "AimedArrivalTime"))
+        tm = parse_time((text(c, "ActualDepartureTime") or text(c, "ActualArrivalTime")) if recorded else None) or \
+            parse_time(text(c, "ExpectedDepartureTime") or text(c, "ExpectedArrivalTime"))
+        q = text(c, "StopPointRef")
+        need_names.add(q)
+        return [q, a.isoformat() if a else None, tm.isoformat() if tm else None,
+                round((tm - a).total_seconds() / 60, 1) if a and tm else None, recorded, text(c, "Cancellation") == "true"]
 
     for evj in root.iter(NS + "EstimatedVehicleJourney"):
         line_id = text(evj, "LineRef") or ""
@@ -855,6 +883,16 @@ def missing_messages(et_xml, situations, now):
             continue
         rt_lines.add(line_id)
         first_quays.add(text(calls[0], "StopPointRef"))
+        veh = text(evj, "VehicleRef")
+        if veh and text(evj, "Cancellation") != "true":
+            l0 = calls[-1]
+            by_vehicle.setdefault(veh, []).append({
+                "ref": ref, "lineId": line_id, "rec": rec, "est": est,
+                "a0": parse_time(text(calls[0], "AimedDepartureTime") or text(calls[0], "AimedArrivalTime")),
+                "a1": parse_time(text(l0, "AimedArrivalTime") or text(l0, "AimedDepartureTime")),
+                "e1": parse_time(text(l0, "ExpectedArrivalTime") or text(l0, "ExpectedDepartureTime")
+                                 or text(l0, "AimedArrivalTime") or text(l0, "AimedDepartureTime")),
+                "to": text(l0, "StopPointRef")})
         if ref in cov_journeys or lines[line_id]["code"] in cov_lines:
             continue
         f, last = calls[0], calls[-1]
@@ -885,18 +923,35 @@ def missing_messages(et_xml, situations, now):
             kind = "late"
             level = "missing" if since >= MISS_ACUTE_MIN else "followup"
 
-        def ci(c, recorded):
-            a = parse_time(text(c, "AimedDepartureTime") or text(c, "AimedArrivalTime"))
-            e = parse_time((text(c, "ActualDepartureTime") or text(c, "ActualArrivalTime")) if recorded else None) or \
-                parse_time(text(c, "ExpectedDepartureTime") or text(c, "ExpectedArrivalTime"))
-            q = text(c, "StopPointRef")
-            need_names.add(q)
-            return [q, a.isoformat() if a else None, e.isoformat() if e else None, recorded, text(c, "Cancellation") == "true"]
         out.append({"ref": ref, "kind": kind, "level": level, "line": lobj(line_id), "reason": reason if kind == "late" else None,
                     "dep": aimed.isoformat(), "since": round(since, 1), "delay": None if delay is None else round(delay, 1),
                     "expected": calls and (text(f, "ExpectedDepartureTime") or None),
                     "vehicle": text(evj, "VehicleRef"),
                     "calls": [ci(c, True) for c in rec] + [ci(c, False) for c in est]})
+
+    # rekker trolig ikke neste tur: kjøretøyet kjører nå, og står også på en tur som ikke har startet
+    alerted = {m["ref"] for m in out}
+    for veh, trips in by_vehicle.items():
+        trips.sort(key=lambda x: x["a0"] or now)
+        for A, B in zip(trips, trips[1:]):
+            if not (A["rec"] and A["est"]) or B["rec"] or not A["e1"] or not B["a0"]:
+                continue   # A må være underveis, B ikke startet
+            if A["a1"] and A["a1"] > B["a0"]:
+                continue   # umulig etter planen (A slutter etter at B skal starte): kjøretøy-ID-en på B stemmer trolig ikke
+            if B["ref"] in alerted or B["ref"] in cov_journeys or lines[B["lineId"]]["code"] in cov_lines:
+                continue
+            late = (A["e1"] - B["a0"]).total_seconds() / 60      # > 0: forrige tur ventes fram etter at neste skal gå
+            if late < NEXT_TRIP_LATE_MIN:
+                continue
+            need_names.add(A["to"])
+            out.append({"ref": B["ref"], "kind": "nexttrip", "level": "followup", "line": lobj(B["lineId"]), "reason": None,
+                        "dep": B["a0"].isoformat(), "since": round((now - B["a0"]).total_seconds() / 60, 1),
+                        "delay": round(late, 1), "expected": None, "vehicle": veh,
+                        "prev": {"ref": A["ref"], "line": lobj(A["lineId"]), "aimedEnd": A["a1"] and A["a1"].isoformat(),
+                                 "expectedEnd": A["e1"].isoformat(), "to": A["to"],
+                                 "calls": [rtc(c, True) for c in A["rec"]] + [rtc(c, False) for c in A["est"]]},
+                        "_quays": [text(c, "StopPointRef") for c in B["rec"] + B["est"]],
+                        "calls": [ci(c, True) for c in B["rec"]] + [ci(c, False) for c in B["est"]]})
 
     # avganger uten sanntid (JourneyPlanner)
     try:
@@ -928,6 +983,22 @@ def missing_messages(et_xml, situations, now):
             c[0] = stop_name_cache.get(c[0]) or c[0]
         m["from"] = m["calls"][0][0] if m["calls"] else None
         m["to"] = m["calls"][-1][0] if m["calls"] else None
+        if m.get("prev"):
+            pv = m["prev"]
+            pv["to"] = stop_name_cache.get(pv["to"]) or pv["to"]
+            # nåværende tur: [navn, rute, sanntid, avvik, passert, innstilt, berørt, lat, lon]
+            calls = [[stop_name_cache.get(q) or q, a, tm, d, r, x, False, *(coord_for(q, stop_name_cache.get(q)) or [None, None])]
+                     for q, a, tm, d, r, x in pv.pop("calls")]
+            rec = [c for c in calls if c[4]]
+            nxt = next((c for c in calls if not c[4]), None)
+            ref_call = nxt or (rec[-1] if rec else None)
+            pv["rt"] = {"status": "running", "delay": ref_call[3] if ref_call else None, "passed": len(rec), "total": len(calls),
+                        "last": rec and {"name": rec[-1][0], "time": rec[-1][2], "delay": rec[-1][3]} or None,
+                        "next": nxt and {"name": nxt[0], "time": nxt[2], "aimed": nxt[1]} or None,
+                        "calls": calls, "flag": None, "stated": None}
+            # neste tur: [navn, lat, lon] for kartet
+            m["route"] = [[stop_name_cache.get(q) or q, *(coord_for(q, stop_name_cache.get(q)) or [None, None])]
+                          for q in m.pop("_quays", [])]
     order = {"missing": 0, "followup": 1}
     out.sort(key=lambda m: (order[m["level"]], -m["since"]))
     return out

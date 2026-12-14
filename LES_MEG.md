@@ -89,14 +89,18 @@ Nederst i hvert felt står totalen: «Opprettet i dag» for Sist opprettet, «En
 Pågående meldinger uten sluttid som har vært aktive i over 7 dager får rød merkelapp.
 
 ## Connect Bus
-Meldinger på linjene i `connect_bus_lines.txt` kan være opprettet automatisk fra Connect Bus via API, uten at noen hos oss får beskjed.
-Entur viser ikke hvordan en melding kom inn, så de markeres etter linje.
-- Merkelappen **CONNECT BUS** står på alle meldinger som gjelder minst én av linjene (også meldinger om én bestemt avgang).
-  I detaljpanelet står det at meldingen kan være opprettet automatisk.
+Connect Bus kan opprette avviksmeldinger automatisk via API, uten at noen hos oss får beskjed.
+Entur viser ikke direkte hvordan en melding kom inn, men meldinger via API har **ikke RuterLogg-nummer**:
+de har saksnummer på formen `RUT:SituationNumber:SM-<uuid>` i stedet for `RUT:SituationNumber:2026-78889-1`.
+(Sjekket 14. des. 2026: alle meldinger uten RL-nummer gjaldt Connect Bus-linjer, og meldinger med RL-nummer fantes også på
+Connect Bus-linjene, altså manuelle. Grunnlaget var lite, så følg med på om det fortsatt stemmer.)
+- Merkelappen **CONNECT BUS · API** står på meldinger som gjelder minst én linje i `connect_bus_lines.txt` **og** mangler
+  RL-nummer. Manuelle meldinger med RL-nummer på de samme linjene merkes ikke. I detaljpanelet står det at meldingen trolig
+  er opprettet automatisk.
 - **Storskjerm**: raden lyser gult de første 2 minuttene etter at dashbordet så den første gang (`CB_GLOW_MS` i `index.html`).
   Meldinger som fantes da serveren startet, lyser ikke.
 - **Arbeidsvisning**: meldinger opprettet i dag lyser gult til du har klikket på dem. «Sett» huskes per nettleser.
-- Nederst til høyre: antall Connect Bus-saker opprettet i dag, også de som er avsluttet (så lenge Entur har dem med).
+- Nederst til høyre: antall Connect Bus-meldinger via API opprettet i dag, også de som er avsluttet (så lenge Entur har dem med).
   Avsluttede meldinger der Entur ikke lenger oppgir linje eller avgang, kan ikke telles.
 - Endre linjene i `connect_bus_lines.txt` (én per rad, `#` = kommentar). Fila leses på nytt når den lagres.
   Linjer som ikke finnes hos Ruter, gir en advarsel i PowerShell-vinduet.
@@ -137,10 +141,17 @@ Den røde stripa varsler også om avganger som trolig burde hatt en avviksmeldin
   avganger som har sendt sanntid, og bare for linjer som har sendt sanntid, så linjer uten sanntid ikke gir falske varsler.
   Ruter sender ingen kjøretøyposisjoner til Entur, så en buss som kjører på feil vognløp kan ikke ses direkte.
 
+- **Rekker trolig ikke neste tur** (egen lilla boks under den røde): når en buss er logget på, står kjøretøyet (`VehicleRef`)
+  også på turene det skal kjøre etterpå, ca. 30 min fram. Ventes bussen fram på siste stopp minst 20 min etter at neste tur
+  skal gå, varsles neste tur. Klikk på varselet for å se **Nåværende tur** og **Neste tur**, med begge på kartet
+  (nåværende i blått med beregnet bussposisjon, neste lilla og stiplet). Par som er umulige etter planen (forrige tur slutter etter at neste skal starte) hoppes over.
+  Grensen er `NEXT_TRIP_LATE_MIN` i `server.py`. Ses bare når bussen er logget på. Bytter operatøren buss, vises det først når
+  den nye bussen logger på. Ruter legger ikke ut planlagte vognløp til Entur (`vehicleAssignment` er tom i JourneyPlanner).
+
 Fram til 20 min etter planlagt avgang står det **«Følg opp med operatør»**. Etter det, og alltid for innstilte avganger,
 står det **«Mangler avviksmelding»** (mørkere rødt, først i stripa). Varselet forsvinner når avgangen starter, får sanntid,
-får en avviksmelding eller er ferdig etter planen. En avviksmelding teller når den er aktiv og gjelder avgangen, eller hele linjen
-(uten bestemte holdeplasser). Meldinger på enkelte holdeplasser teller ikke.
+får en avviksmelding eller er ferdig etter planen. En avviksmelding teller når den gjelder avgangen (også når den står som kommende, fordi slike meldinger ofte
+gjelder fra avgangstiden), eller når den er aktiv og gjelder hele linjen (uten bestemte holdeplasser). Meldinger på enkelte holdeplasser teller ikke.
 I Arbeidsvisning kan du klikke på varselet for å se hvorfor, kjøretøy, tur-ID og stoppene.
 Grensene endres øverst i `server.py` (`MISS_FOLLOWUP_MIN`, `MISS_ACUTE_MIN`, `CANCEL_AHEAD_MIN`, `NORT_CHECK_SECONDS`).
 

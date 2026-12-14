@@ -35,6 +35,12 @@
   body.has-rt:not(.work) .panel .list { gap: 5px; }
   body.has-rt:not(.work) .pl { gap: 4px; }
   body.has-rt:not(.work) .pr { padding-top: 5px; padding-bottom: 5px; }
+  /* Lilla boks: «Rekker trolig ikke neste tur» (samme oppsett som den røde stripa) */
+  .rtbar.ntbar { background: #33204d; border-color: #6a4a9a; color: #e6d8ff; }
+  .ntbar .rti { background: #4a2f70; }
+  .ntbar .rtrow + .rtrow { border-top-color: #6a4a9a; }
+  body.work .ntbar .rti:hover { background: #5a3a86; }
+  body.work .ntbar .rti.sel { outline-color: #e6d8ff; }
   .rtbar .rtrow { display: flex; align-items: center; gap: 10px; min-width: 0; }
   .rtbar .rtrow + .rtrow { padding-top: 6px; border-top: 1px solid #8a332d; }
   .rtbar .rth { font-weight: 700; flex: none; min-width: 330px; }
@@ -345,6 +351,7 @@
   <main>
     <section class="cards" id="cards"></section>
     <section class="rtbar" id="rtBar" style="display:none"></section>
+    <section class="rtbar ntbar" id="ntBar" style="display:none"></section>
     <section class="grid">
       <div class="panel" style="--accent:var(--purple)"><h2>Sist opprettet <span class="hint">nyeste først</span><span class="nav" id="nvNew"></span></h2><div class="list" id="vNew"></div><div class="total" id="tNew"></div></div>
       <div class="panel" style="--accent:var(--orange)"><h2>Ender snarest <span class="hint">pågående</span><span class="nav" id="nvEnd"></span></h2><div class="list" id="vEnd"></div><div class="total" id="tEnd"></div></div>
@@ -373,7 +380,7 @@ const SHOW_CARDS = false;     // true = vis de store boksene med % i rute øvers
 const SIXTH_PANEL = "irute";  // feltet nede til høyre: "irute" = % i rute per transportmiddel, "saker" = Flest saker nå
 const SHOW_WIDE_NONE = false; // true = vis «Vises på flest holdeplasser» og «Vises ikke på noen holdeplasser» (gammel 3×2-oppstilling)
 const UNSURE = ["metro", "water"];
-const CB_GLOW_MS = 2 * 60 * 1000; // Storskjerm: nye Connect Bus-meldinger lyser gult så lenge etter at de kom inn // sanntidsdata som ikke er helt til å stole på (vises stiplet og svakere)
+const CB_GLOW_MS = 2 * 60 * 1000; // Storskjerm: nye Connect Bus-meldinger via API lyser gult så lenge etter at de kom inn
 const ROWS = SHOW_CARDS ? 3 : 5; // antall meldinger per felt (færre når boksene vises)
 const WIDE_SHARE = 2 / 3;     // "Vises på flest holdeplasser": minst denne andelen av linjens stopp
 const OLD_DAYS = 7;           // pågående meldinger eldre enn dette får rød merkelapp
@@ -628,7 +635,7 @@ function cbMarkSeen(s) {
 
 function row(s, meta) {
   const sel = work && s.id === selectedId ? " sel" : "";
-  const cb = s.connectBus ? `<span class="cbt" title="Linje fra Connect Bus – kan være opprettet automatisk">CONNECT BUS</span>` : "";
+  const cb = s.connectBus ? `<span class="cbt" title="Trolig opprettet automatisk via API fra Connect Bus (ingen RuterLogg-nummer)">CONNECT BUS · API</span>` : "";
   return `<div class="dv${sel}${cbNew(s, new Date()) ? " cbnew" : ""}" data-id="${esc(s.id)}"><div class="t">${badges(s.lines)}<span class="s">${esc(s.summary)}</span>${s.members ? `<span class="multi">${s.members.length} meldinger</span>` : ""}${cb}${s.rtFlag ? `<span class="rtw" title="${esc(s.rtFlag.text)}">⚠ ${esc(s.rtFlag.short)}</span>` : ""}${rlLink(s)}</div><div class="m">${meta}</div></div>`;
 }
 // Storskjerm: så mange meldinger som får plass i feltet (gammel oppstilling: fast ROWS)
@@ -689,14 +696,15 @@ function renderViews() {
   const items = [
     ...miss.filter(m => m.level === "missing").map(m => ["Mangler avviksmelding",
       `<span class="rti acute${sel("miss:" + m.ref)}" data-id="miss:${esc(m.ref)}">${m.line ? badge(m.line) : ""}<span class="rtt">${esc(missText(m))}</span></span>`]),
-    ...miss.filter(m => m.level === "followup").map(m => ["Følg opp med operatør",
+    ...miss.filter(m => m.level === "followup" && m.kind !== "nexttrip").map(m => ["Følg opp med operatør",
       `<span class="rti${sel("miss:" + m.ref)}" data-id="miss:${esc(m.ref)}">${m.line ? badge(m.line) : ""}<span class="rtt">${esc(missText(m))}</span></span>`]),
     ...rtList.map(s => ["Stemmer ikke med sanntid",
       `<span class="rti${sel(s.id)}" data-id="${esc(s.id)}" title="${esc(s.summary)}">${badges(s.lines, 2)}<b>${esc(s.rtFlag.short)}</b><span class="rtt">${esc(s.rtFlag.text.replace(/^[^:]+:\s*/, ""))}</span>${rlLink(s)}</span>`]),
   ];
   const bar = document.getElementById("rtBar");
   bar.style.display = items.length ? "" : "none";
-  document.body.classList.toggle("has-rt", items.length > 0);
+  const nextTrip = miss.filter(m => m.kind === "nexttrip").sort((a, b) => b.delay - a.delay);
+  document.body.classList.toggle("has-rt", items.length > 0 || nextTrip.length > 0);
   // Én linje per kategori. Storskjerm viser maks ROW_MAX varsler per linje («+N til»), Arbeidsvisning alle.
   const ROW_MAX = work ? Infinity : 3;
   const groups = [];
@@ -708,6 +716,13 @@ function renderViews() {
     `<div class="rtrow"><span class="rth${g === "Mangler avviksmelding" ? " acute" : ""}">⚠ ${g}</span>${list.slice(0, ROW_MAX).join("")}` +
     (list.length > ROW_MAX ? `<span class="rtmore">+${list.length - ROW_MAX} til</span>` : "") +
     `</div>`).join("");
+  // Lilla boks: kjøretøy som trolig ikke rekker neste tur
+  const nt = document.getElementById("ntBar");
+  nt.style.display = nextTrip.length ? "" : "none";
+  nt.innerHTML = nextTrip.length ? `<div class="rtrow"><span class="rth">⚠ Rekker trolig ikke neste tur</span>` +
+    nextTrip.slice(0, ROW_MAX).map(m =>
+      `<span class="rti${sel("miss:" + m.ref)}" data-id="miss:${esc(m.ref)}">${m.line ? badge(m.line) : ""}<span class="rtt">${esc(missText(m))}</span></span>`).join("") +
+    (nextTrip.length > ROW_MAX ? `<span class="rtmore">+${nextTrip.length - ROW_MAX} til</span>` : "") + `</div>` : "";
 
   const t = x => x ? Date.parse(x) : 0;
   const byCreatedDesc = (a, b) => t(b.created) - t(a.created);
@@ -755,10 +770,10 @@ function renderViews() {
   }, "Ingen kommende meldinger.");
   total("tStart", "Totalt", starting.length);
 
-  // Teller nederst: Connect Bus-saker opprettet i dag (også avsluttede, så lenge Entur har dem)
+  // Teller nederst: Connect Bus-meldinger via API opprettet i dag (også avsluttede, så lenge Entur har dem)
   const cbDay = dayKey(new Date());
   const cbToday = new Set((data.connectBusCreated || []).filter(([, c]) => dayKey(new Date(c)) === cbDay).map(([k]) => k)).size;
-  document.getElementById("cbCount").innerHTML = `<span class="cbt">CONNECT BUS</span> i dag: <b>${cbToday}</b> ${cbToday === 1 ? "sak" : "saker"}`;
+  document.getElementById("cbCount").innerHTML = `<span class="cbt">CONNECT BUS · API</span> i dag: <b>${cbToday}</b> ${cbToday === 1 ? "melding" : "meldinger"}`;
   const topN = 5;
 
   // Linjer og holdeplasser med flest saker
@@ -787,8 +802,10 @@ function project(lat, lon, z) {
   const n = 256 * 2 ** z, r = lat * Math.PI / 180;
   return [(lon + 180) / 360 * n, (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * n];
 }
-function mapHtml(points, route, rt) {
-  const all = [...points.map(p => [p[1], p[2]]), ...(route || []).filter(c => c[2] != null).map(c => [c[2], c[3]])];
+// next (valgfri): neste tur for samme kjøretøy, [[navn, lat, lon]] – tegnes lilla og stiplet
+function mapHtml(points, route, rt, next) {
+  const nx = (next || []).filter(c => c[1] != null);
+  const all = [...points.map(p => [p[1], p[2]]), ...(route || []).filter(c => c[2] != null).map(c => [c[2], c[3]]), ...nx.map(c => [c[1], c[2]])];
   if (!all.length) return "";
   let z, cx, cy;
   if (mapView) {
@@ -830,6 +847,15 @@ function mapHtml(points, route, rt) {
     if (done.length > 1)
       svg += `<polyline points="${done.map(p => xy(p[0], p[1]).join(",")).join(" ")}" fill="none" stroke="#0b4f9c" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>`;
   }
+  if (nx.length > 1) {
+    svg += `<polyline points="${nx.map(c => xy(c[1], c[2]).join(",")).join(" ")}" fill="none" stroke="#b18cff" stroke-width="3" stroke-dasharray="7 5" stroke-linejoin="round"/>`;
+    svg += nx.slice(1).map(c => { const [x, y] = xy(c[1], c[2]);
+      return `<circle cx="${x}" cy="${y}" r="2.5" fill="#b18cff" stroke="#1c1f26"><title>Neste tur: ${esc(c[0])}</title></circle>`; }).join("");
+  }
+  if (nx.length) {
+    const [x, y] = xy(nx[0][1], nx[0][2]);
+    svg += `<circle cx="${x}" cy="${y}" r="7" fill="#1c1f26" stroke="#b18cff" stroke-width="3"><title>Neste tur starter: ${esc(nx[0][0])}</title></circle>`;
+  }
   svg += points.map(p => { const [x, y] = xy(p[1], p[2]);
     return `<circle cx="${x}" cy="${y}" r="5.5" fill="#f39a3d" stroke="#1c1f26" stroke-width="1.5"><title>${esc(p[0])}</title></circle>`; }).join("");
   if (bp?.pos) {
@@ -843,7 +869,9 @@ function mapHtml(points, route, rt) {
   const mpp = 156543.03392 * Math.cos(lat * Math.PI / 180) / 2 ** z;
   const nice = [20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000, 50000, 100000].filter(m => m / mpp <= 110).pop() || 20;
   const label = nice >= 1000 ? `${nice / 1000} km` : `${nice} m`;
-  const legend = rc.length > 1 ? `<span style="color:#f39a3d">●</span> berørt &nbsp;<span style="color:#3b9eff">━</span> avgangens rute` +
+  const legend = nx.length ? `<span style="color:#3b9eff">━</span> nåværende tur` + (bp?.pos ? ` &nbsp;🚌 her nå (beregnet)` : "") +
+      ` &nbsp;<span style="color:#b18cff">┅</span> neste tur &nbsp;<span style="color:#b18cff">◯</span> start neste tur`
+    : rc.length > 1 ? `<span style="color:#f39a3d">●</span> berørt &nbsp;<span style="color:#3b9eff">━</span> avgangens rute` +
       (bp?.pos ? ` &nbsp;<span style="color:#2f7fd6">━</span> kjørt &nbsp;🚌 her nå (beregnet)` : "") :`<span style="color:#f39a3d">●</span> ${points.length} ${points.length === 1 ? "holdeplass" : "holdeplasser"}`;
   const zoom = `<div class="zoom"><button data-zoom="1" title="Zoom inn" ${z >= MAP_MAX_Z ? "disabled" : ""}>+</button>` +
     `<button data-zoom="-1" title="Zoom ut" ${z <= MAP_MIN_Z ? "disabled" : ""}>−</button>` +
@@ -1006,6 +1034,10 @@ function memberField(f, m, now) {
 function missText(m) {
   const dep = `kl. ${hm(new Date(m.dep))} fra ${m.from || "?"}`;
   if (m.kind === "cancelled") return `${dep} · innstilt`;
+  if (m.kind === "nexttrip") {
+    const pe = m.prev?.expectedEnd ? hm(new Date(m.prev.expectedEnd)) : "?";
+    return m.delay > 0 ? `${dep} · forrige tur fram ${pe} (+${Math.round(m.delay)} min)` : `${dep} · forrige tur fram ${pe} (bare ${Math.round(-m.delay)} min før)`;
+  }
   if (m.kind === "nort") return `${dep} · ingen sanntid (${Math.round(m.since)} min siden planlagt avgang)`;
   const nt = m.expected ? hm(new Date(m.expected)) : "?";
   if (m.reason === "passed") return `${dep} · ny tid ${nt} passert · +${Math.round(m.delay)} min`;
@@ -1026,7 +1058,12 @@ function renderInfoDrawer(el) {
         "<b>Ingen sanntid:</b> minst 10 min etter planlagt avgang har avgangen fortsatt ingen sanntid, på en linje som ellers sender sanntid. Bussen kjører ikke, eller er ikke logget på vognløpet. Sjekkes hvert 2. minutt.",
         "<b>Følg opp med operatør</b> fram til 20 min etter planlagt avgang, deretter <b>Mangler avviksmelding</b> (mørkere rødt, først i stripa). Innstilte avganger står alltid som «Mangler avviksmelding».",
         "Varselet forsvinner når avgangen starter, får sanntid, får en avviksmelding eller er ferdig etter planen.",
-        "Som avviksmelding teller en aktiv melding på <b>avgangen</b> eller på <b>hele linjen</b>.",
+        "Som avviksmelding teller en melding på <b>avgangen</b> (også om den ikke har startet ennå), eller en aktiv melding på <b>hele linjen</b>.",
+      ])}
+      ${sec("⚠ Rekker trolig ikke neste tur (lilla boks)", [
+        "Når en buss er logget på, står kjøretøyet også på turene det skal kjøre etterpå (ca. 30 min fram). Kjører bussen nå en tur som ventes fram <b>minst 20 min etter</b> at neste tur skal gå, varsles neste tur.",
+        "Varselet forsvinner når forsinkelsen hentes inn, neste tur starter, eller får en avviksmelding. Klikk på varselet for å se nåværende og neste tur på kart.",
+        "Ses bare når bussen er logget på. Bytter operatøren buss, vises det først når den nye bussen logger på. Ruter legger ikke ut planlagte vognløp til Entur.",
       ])}
       ${sec("⚠ Stemmer ikke med sanntid", [
         "Gjelder aktive meldinger om én bestemt avgang:",
@@ -1048,9 +1085,47 @@ function renderInfoDrawer(el) {
       ], " no")}
     </div>`;
 }
+function renderNextTripDrawer(el, m) {
+  const close = `<button class="close" id="dClose" title="Lukk (Esc)">×</button>`;
+  const t = x => x ? hm(new Date(x)) : "–";
+  const pv = m.prev, rt = pv.rt, now = new Date();
+  MAP_W = Math.max(260, Math.floor(boxInnerWidth()));
+  MAP_H = Math.round(Math.min(520, Math.max(230, MAP_W * 0.62)));
+  const box = (title, body) => `<section class="box">${title ? `<h4>${title}</h4>` : ""}${body}</section>`;
+  const kvs = rows => `<div class="kv">${rows.filter(Boolean).map(([k, v]) => `<span>${k}</span><span>${v}</span>`).join("")}</div>`;
+  const route = rt.calls.map(c => [c[0], t(c[1]), c[7], c[8], false]);
+  const map = mapHtml([], route, rt, m.route);
+  const why = `Bussen ventes fram på ${esc(pv.to || "?")} kl. ${t(pv.expectedEnd)}, men neste tur skal gå kl. ${t(m.dep)} fra ${esc(m.from || "?")} – ${Math.round(m.delay)} min for sent.`;
+  const head = `<div class="hd"><span>Plan</span><span style="white-space:normal;line-height:1.15" title="Tidligste forventede tid – bussen er fortsatt på forrige tur">Forventet tidligst</span><span style="text-align:right">Avvik</span><span>Holdeplass</span></div>`;
+  const nextRows = m.calls.map(c => {
+    const [name, aimed, real, rec, canc] = c;
+    const d = aimed && real ? (Date.parse(real) - Date.parse(aimed)) / 60000 : null;
+    return `<div class="${[rec && "p", canc && "x"].filter(Boolean).join(" ")}"><span>${t(aimed)}</span><span class="${real ? "" : "rt0"}">${t(real)}</span>
+      <span class="d ${delayClass(d)}">${canc ? "innst." : fmtDev(d)}</span><span class="n" title="${esc(name || "?")}">${esc(name || "?")}</span></div>`;
+  });
+  el.innerHTML = `<div class="dh"><div class="dt"><h3>Rekker trolig ikke neste tur</h3>
+      <div class="dsub">${m.line ? badge(m.line) : ""}<span>kl. ${t(m.dep)} fra ${esc(m.from || "?")} mot ${esc(m.to || "?")}</span></div></div>${close}</div>
+    <div class="db" data-id="${esc(selectedId)}"><div class="cols">
+      ${box("Hvorfor varsel", `<div class="rt"><div class="flag" style="background:#4a2f70;color:#e6d8ff">Følg opp med operatør: sett inn en annen buss, eller opprett avviksmelding for neste tur.</div></div>
+        <p>${why}</p><p class="muted" style="margin-top:6px">Det finnes ingen avviksmelding på neste tur, og ingen aktiv melding på hele linjen.</p>`)}
+      ${map ? box("", map) : ""}
+      ${box(`Nåværende tur ${pv.line ? badge(pv.line) : ""}`, kvs([
+        ["Mot", esc(pv.to || "?")], ["Kjøretøy", esc(m.vehicle || "?")],
+        ["Framme", `plan ${t(pv.aimedEnd)}, ventes ${t(pv.expectedEnd)}`],
+        ["Forsinkelse nå", fmtDelay(rt.delay)],
+        rt.last && ["Sist passert", `${esc(rt.last.name || "?")} kl. ${t(rt.last.time)}`],
+        ["Passert", `${rt.passed} av ${rt.total} stopp`], ["Tur-ID", esc(pv.ref)],
+      ]) + `<h4 style="margin-top:10px">Stoppemønster</h4>` + liveCalls(rt, now))}
+      ${box(`Neste tur ${m.line ? badge(m.line) : ""}`, kvs([
+        ["Planlagt avgang", `${t(m.dep)} fra ${esc(m.from || "?")}`], ["Mot", esc(m.to || "?")], ["Tur-ID", esc(m.ref)],
+      ]) + (m.calls.length ? `<h4 style="margin-top:10px">Stoppemønster: ${m.calls.length} stopp</h4>` + splitCols("", head, nextRows) : ""))}
+    </div></div>`;
+}
+
 function renderMissDrawer(el) {
   const close = `<button class="close" id="dClose" title="Lukk (Esc)">×</button>`;
   const m = (data.missing || []).find(x => "miss:" + x.ref === selectedId);
+  if (m?.kind === "nexttrip" && m.prev?.rt) { renderNextTripDrawer(el, m); return; }
   if (!m) {
     el.innerHTML = `<div class="dh"><h3>Varselet gjelder ikke lenger</h3>${close}</div>
       <div class="db"><p class="muted">Avgangen har startet, fått en avviksmelding eller er ferdig etter planen.</p></div>`;
@@ -1058,15 +1133,20 @@ function renderMissDrawer(el) {
   }
   const t = x => x ? hm(new Date(x)) : "–";
   const dep = new Date(m.dep), acuteAt = new Date(dep.getTime() + 20 * 60000);
-  const title = m.level === "missing" ? "Mangler avviksmelding" : "Følg opp med operatør";
-  const why = m.kind === "cancelled" ? `Avgangen er innstilt.`
+  const title = m.kind === "nexttrip" ? "Rekker trolig ikke neste tur" : m.level === "missing" ? "Mangler avviksmelding" : "Følg opp med operatør";
+  const pv = m.prev || {};
+  const why = m.kind === "nexttrip" ? `Kjøretøyet ${m.vehicle} kjører nå ${pv.line ? "linje " + pv.line.code : "en tur"} mot ${pv.to || "?"}, planlagt fram ${t(pv.aimedEnd)}, men ventes fram ${t(pv.expectedEnd)}. Neste tur med samme kjøretøy skal gå ${t(m.dep)} fra ${m.from || "?"}${m.delay > 0 ? `, altså ${Math.round(m.delay)} min før bussen er fram` : `, bare ${Math.round(-m.delay)} min etter at bussen er fram`}.`
+    : m.kind === "cancelled" ? `Avgangen er innstilt.`
     : m.kind === "nort" ? `Planlagt avgang ${t(m.dep)} er passert med ${Math.round(m.since)} min, men avgangen har ingen sanntid. Enten kjører ikke bussen, eller så er den ikke logget på vognløpet (sanntidsfeil ute av drift).`
     : m.reason === "passed" ? `Avgangen har fått ny tid ${t(m.expected)} (planlagt ${t(m.dep)}), men den tiden er passert uten at avgangen har kjørt. Nå ${Math.round(m.delay)} min forsinket til start.`
     : m.reason === "bigdelay" ? `Avgangen har fått ny tid ${t(m.expected)}, ${Math.round(m.delay)} min etter planlagt avgang ${t(m.dep)}. Så stor forsinkelse bør ha en avviksmelding.`
     : `Avgangen har ikke startet og har ikke fått noen ny tid. Planlagt avgang ${t(m.dep)} – ${Math.round(m.delay)} min forsinket til start.`;
-  const todo = m.level === "missing" ? "Det bør opprettes en avviksmelding."
+  const todo = m.kind === "nexttrip" ? "Følg opp med operatør: sett inn en annen buss, eller opprett avviksmelding for neste tur."
+    : m.level === "missing" ? "Det bør opprettes en avviksmelding."
     : `Følg opp med operatør. Er det fortsatt ingen melding kl. ${hm(acuteAt)} (20 min etter planlagt avgang), regnes den som manglende avviksmelding.`;
-  const kv = [["Planlagt avgang", t(m.dep)], m.expected && ["Forventet avgang", t(m.expected)], m.vehicle && ["Kjøretøy", esc(m.vehicle)], ["Tur-ID", esc(m.ref)]]
+  const kv = [["Planlagt avgang", t(m.dep)], m.expected && ["Forventet avgang", t(m.expected)], m.vehicle && ["Kjøretøy", esc(m.vehicle)], ["Tur-ID", esc(m.ref)],
+    m.prev && ["Forrige tur", `${pv.line ? badge(pv.line) + " " : ""}mot ${esc(pv.to || "?")} · plan ${t(pv.aimedEnd)}, ventes ${t(pv.expectedEnd)}`],
+    m.prev && ["Forrige tur-ID", esc(pv.ref)]]
     .filter(Boolean).map(([k, v]) => `<span>${k}</span><span>${v}</span>`).join("");
   const rows = m.calls.map(c => {
     const [name, aimed, real, rec, canc] = c;
@@ -1079,8 +1159,8 @@ function renderMissDrawer(el) {
   el.innerHTML = `<div class="dh"><div class="dt"><h3>${title}</h3>
       <div class="dsub">${m.line ? badge(m.line) : ""}<span>kl. ${t(m.dep)} fra ${esc(m.from || "?")} mot ${esc(m.to || "?")}</span></div></div>${close}</div>
     <div class="db" data-id="${esc(selectedId)}"><div class="cols">
-      ${box("Hvorfor varsel", `<div class="rt"><div class="flag" style="${m.level === "missing" ? "" : "background:#4a3a17;color:#ffe3a8"}">${esc(todo)}</div></div>
-        <p>${esc(why)}</p><p class="muted" style="margin-top:6px">Det finnes ingen aktiv avviksmelding på avgangen eller på hele linjen.</p>`)}
+      ${box("Hvorfor varsel", `<div class="rt"><div class="flag" style="${m.kind === "nexttrip" ? "background:#4a2f70;color:#e6d8ff" : m.level === "missing" ? "" : "background:#4a3a17;color:#ffe3a8"}">${esc(todo)}</div></div>
+        <p>${esc(why)}</p><p class="muted" style="margin-top:6px">Det finnes ingen avviksmelding på avgangen, og ingen aktiv melding på hele linjen.</p>`)}
       ${box("Avgangen", `<div class="kv">${kv}</div>`)}
       ${m.calls.length ? box(`Stoppemønster: ${m.calls.length} stopp`, splitCols("", head, rows)) : ""}
     </div></div>`;
@@ -1166,7 +1246,7 @@ function renderDrawer() {
       <div class="dsub">${statusTag(s, now)}<span class="muted">${esc(timing)}</span>${multi ? `<span class="multi">${s.members.length} meldinger</span>` : ""}${s.lines?.length ? `<span class="lines">${s.lines.map(badge).join("")}</span>` : ""}</div>
     </div>${close}</div>
     <div class="db" data-id="${esc(s.id)}"><div class="cols">
-      ${s.connectBus ? `<div class="cbnote"><span class="cbt">CONNECT BUS</span> Linje fra Connect Bus – meldingen kan være opprettet automatisk. Sjekk gjerne at den stemmer.</div>` : ""}
+      ${s.connectBus ? `<div class="cbnote"><span class="cbt">CONNECT BUS · API</span> Meldingen er trolig opprettet automatisk via API fra Connect Bus (den har ikke RuterLogg-nummer). Sjekk gjerne at den stemmer.</div>` : ""}
       ${hasMap ? box("", mapHtml(s.coords || [], s.journeys?.[0]?.calls, (s.realtime || []).find(r => r.ref === s.journeys?.[0]?.ref))) : ""}
       ${(s.realtime || []).length ? box("Sanntid", s.realtime.map(rt => rtHtml(rt, (s.journeys || []).find(j => j.ref === rt.ref), s.realtime.length > 1)).join("")) : ""}
       ${texts.length ? `<section class="box">${texts.join("")}</section>` : ""}
