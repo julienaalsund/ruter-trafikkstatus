@@ -28,14 +28,17 @@
   .hpill.act { background: #5a3a17; color: var(--orange); }
   .hpill.up { background: #173a5a; color: var(--blue); }
   .dv .t .rtw { flex: none; font-size: 12px; font-weight: 600; color: #ffd2cf; background: #6b2622; border-radius: 8px; padding: 1px 8px; }
-  .rtbar { flex: none; display: flex; align-items: center; gap: 10px; min-width: 0; overflow: hidden; white-space: nowrap;
+  .rtbar { flex: none; display: flex; flex-direction: column; gap: 6px; min-width: 0; overflow: hidden; white-space: nowrap;
            background: #4a1d1a; border: 1px solid #8a332d; border-radius: 8px; padding: 9px 16px; color: #ffd2cf; font-size: 22px; }
   body.has-rt:not(.work) main { gap: 10px; }
   body.has-rt:not(.work) .dv { height: 59px; }
   body.has-rt:not(.work) .panel .list { gap: 5px; }
   body.has-rt:not(.work) .pl { gap: 4px; }
   body.has-rt:not(.work) .pr { padding-top: 5px; padding-bottom: 5px; }
-  .rtbar .rth { font-weight: 700; flex: none; }
+  .rtbar .rtrow { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .rtbar .rtrow + .rtrow { padding-top: 6px; border-top: 1px solid #8a332d; }
+  .rtbar .rth { font-weight: 700; flex: none; min-width: 330px; }
+  body.work .rtbar .rth { min-width: 270px; }
   .rtbar .rti { display: flex; align-items: center; gap: 8px; background: #6b2622; border-radius: 6px; padding: 4px 12px 4px 5px; min-width: 0; flex: 0 1 auto; }
   .rtbar .rti .badge { height: 32px; min-width: 36px; font-size: 18px; }
   body.work .rtbar { font-size: 18px; padding: 6px 12px; }
@@ -45,10 +48,8 @@
   .rtbar .rtmore { flex: none; opacity: .8; }
   .rtbar .rth.acute { color: #fff; }
   .rtbar .rti.acute { background: #a3241d; color: #fff; font-weight: 600; }
-  .rtbar .rth + .rti, .rtbar .rti + .rth { margin-left: 0; }
-  .rtbar .rti + .rth { padding-left: 8px; border-left: 1px solid #8a332d; }
   body.work .rtbar .rti.acute:hover { background: #bb2c24; }
-  body.work .rtbar { flex-wrap: wrap; white-space: normal; }
+  body.work .rtbar .rtrow { flex-wrap: wrap; white-space: normal; row-gap: 6px; }
   body.work .rtbar .rti { cursor: pointer; }
   body.work .rtbar .rti:hover { background: #82302a; }
   body.work .rtbar .rti.sel { outline: 2px solid #ffd2cf; }
@@ -207,8 +208,6 @@
   .infobtn { all: unset; display: none; cursor: pointer; font-size: 14px; color: var(--muted); background: #2f343e; border-radius: 8px; padding: 5px 12px; margin-right: 14px; white-space: nowrap; }
   .infobtn:hover { background: #3a404b; color: var(--text); }
   body.work .infobtn { display: inline-block; }
-  .rtbar .infobtn.inbar { margin: 0 0 0 auto; padding: 1px 9px; background: #6b2622; color: #ffd2cf; }
-  .rtbar .infobtn.inbar:hover { background: #82302a; }
   #drawer .info section { margin-bottom: 14px; }
   #drawer .info h4 { margin-bottom: 6px; }
   #drawer .info p { margin: 0 0 6px; line-height: 1.4; }
@@ -698,14 +697,17 @@ function renderViews() {
   const bar = document.getElementById("rtBar");
   bar.style.display = items.length ? "" : "none";
   document.body.classList.toggle("has-rt", items.length > 0);
-  const BAR_MAX = work ? items.length : 4;
-  let barHtml = "", group = null;
-  for (const [g, html] of items.slice(0, BAR_MAX)) {
-    if (g !== group) { barHtml += `<span class="rth${g === "Mangler avviksmelding" ? " acute" : ""}">⚠ ${g}</span>`; group = g; }
-    barHtml += html;
+  // Én linje per kategori. Storskjerm viser maks ROW_MAX varsler per linje («+N til»), Arbeidsvisning alle.
+  const ROW_MAX = work ? Infinity : 3;
+  const groups = [];
+  for (const [g, html] of items) {
+    if (!groups.length || groups[groups.length - 1].g !== g) groups.push({g, list: []});
+    groups[groups.length - 1].list.push(html);
   }
-  bar.innerHTML = barHtml + (items.length > BAR_MAX ? `<span class="rtmore">+${items.length - BAR_MAX} til</span>` : "")
-    + (work ? `<button class="infobtn inbar" data-info title="Hva varslene fanger opp – og ikke">ⓘ</button>` : "");
+  bar.innerHTML = groups.map(({g, list}) =>
+    `<div class="rtrow"><span class="rth${g === "Mangler avviksmelding" ? " acute" : ""}">⚠ ${g}</span>${list.slice(0, ROW_MAX).join("")}` +
+    (list.length > ROW_MAX ? `<span class="rtmore">+${list.length - ROW_MAX} til</span>` : "") +
+    `</div>`).join("");
 
   const t = x => x ? Date.parse(x) : 0;
   const byCreatedDesc = (a, b) => t(b.created) - t(a.created);

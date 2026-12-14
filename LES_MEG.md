@@ -151,7 +151,7 @@ Bytt med bryteren øverst til høyre, eller åpne **http://localhost:8000/#arbei
 I **Arbeidsvisning**:
 - tilpasser siden seg skjermstørrelsen. På bred skjerm (tre kolonner) fyller den vinduet: «I rute» ligger nederst, og feltene viser så mange meldinger per side som får plass. På smalere skjerm kan siden rulles, og det vises 5 per side.
 - blar du side for side i hvert felt med ▲ ▼
-- åpner **ⓘ Om varslene** (øverst, og til høyre i den røde stripa) en forklaring av hva varslene fanger opp og ikke
+- åpner **ⓘ Om varslene** (øverst) en forklaring av hva varslene fanger opp og ikke
 - klikker du på en melding for å åpne detaljpanelet til høyre. Panelet viser:
   - et lite oversiktskart med holdeplassene som har meldingen, og målestokk. Gjelder meldingen én avgang, vises ruten i blått.
     Kartrutene er grå kart fra Kartverket og hentes av nettleseren. Uten nett vises bare prikkene.
