@@ -635,7 +635,7 @@ function cbMarkSeen(s) {
 
 function row(s, meta) {
   const sel = work && s.id === selectedId ? " sel" : "";
-  const cb = s.connectBus ? `<span class="cbt" title="Trolig opprettet automatisk via API fra Connect Bus (ingen RuterLogg-nummer)">CONNECT BUS · API</span>` : "";
+  const cb = s.connectBus ? `<span class="cbt" title="Trolig opprettet automatisk via API fra Connect Bus (ingen RuterLogg-nummer)">API</span>` : "";
   return `<div class="dv${sel}${cbNew(s, new Date()) ? " cbnew" : ""}" data-id="${esc(s.id)}"><div class="t">${badges(s.lines)}<span class="s">${esc(s.summary)}</span>${s.members ? `<span class="multi">${s.members.length} meldinger</span>` : ""}${cb}${s.rtFlag ? `<span class="rtw" title="${esc(s.rtFlag.text)}">⚠ ${esc(s.rtFlag.short)}</span>` : ""}${rlLink(s)}</div><div class="m">${meta}</div></div>`;
 }
 // Storskjerm: så mange meldinger som får plass i feltet (gammel oppstilling: fast ROWS)
@@ -773,7 +773,7 @@ function renderViews() {
   // Teller nederst: Connect Bus-meldinger via API opprettet i dag (også avsluttede, så lenge Entur har dem)
   const cbDay = dayKey(new Date());
   const cbToday = new Set((data.connectBusCreated || []).filter(([, c]) => dayKey(new Date(c)) === cbDay).map(([k]) => k)).size;
-  document.getElementById("cbCount").innerHTML = `<span class="cbt">CONNECT BUS · API</span> i dag: <b>${cbToday}</b> ${cbToday === 1 ? "melding" : "meldinger"}`;
+  document.getElementById("cbCount").innerHTML = `<span class="cbt">API</span> i dag: <b>${cbToday}</b> ${cbToday === 1 ? "melding" : "meldinger"}`;
   const topN = 5;
 
   // Linjer og holdeplasser med flest saker
@@ -1246,7 +1246,7 @@ function renderDrawer() {
       <div class="dsub">${statusTag(s, now)}<span class="muted">${esc(timing)}</span>${multi ? `<span class="multi">${s.members.length} meldinger</span>` : ""}${s.lines?.length ? `<span class="lines">${s.lines.map(badge).join("")}</span>` : ""}</div>
     </div>${close}</div>
     <div class="db" data-id="${esc(s.id)}"><div class="cols">
-      ${s.connectBus ? `<div class="cbnote"><span class="cbt">CONNECT BUS · API</span> Meldingen er trolig opprettet automatisk via API fra Connect Bus (den har ikke RuterLogg-nummer). Sjekk gjerne at den stemmer.</div>` : ""}
+      ${s.connectBus ? `<div class="cbnote"><span class="cbt">API</span> Meldingen er trolig opprettet automatisk via API fra Connect Bus (den har ikke RuterLogg-nummer). Sjekk gjerne at den stemmer.</div>` : ""}
       ${hasMap ? box("", mapHtml(s.coords || [], s.journeys?.[0]?.calls, (s.realtime || []).find(r => r.ref === s.journeys?.[0]?.ref))) : ""}
       ${(s.realtime || []).length ? box("Sanntid", s.realtime.map(rt => rtHtml(rt, (s.journeys || []).find(j => j.ref === rt.ref), s.realtime.length > 1)).join("")) : ""}
       ${texts.length ? `<section class="box">${texts.join("")}</section>` : ""}

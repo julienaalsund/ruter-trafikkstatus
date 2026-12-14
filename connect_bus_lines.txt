@@ -1,5 +1,5 @@
 # Linjer der Connect Bus er operatør, og der avviksmeldinger kan komme automatisk via API.
-# Meldinger på disse linjene som mangler RuterLogg-nummer får merkelappen «CONNECT BUS · API» i dashbordet.
+# Meldinger på disse linjene som mangler RuterLogg-nummer får merkelappen «API» i dashbordet.
 # Én linje per rad. Tekst etter # er kommentar. Fila leses på nytt når den lagres (ingen omstart nødvendig).
 19N
 26

@@ -94,7 +94,7 @@ Entur viser ikke direkte hvordan en melding kom inn, men meldinger via API har *
 de har saksnummer på formen `RUT:SituationNumber:SM-<uuid>` i stedet for `RUT:SituationNumber:2026-78889-1`.
 (Sjekket 14. des. 2026: alle meldinger uten RL-nummer gjaldt Connect Bus-linjer, og meldinger med RL-nummer fantes også på
 Connect Bus-linjene, altså manuelle. Grunnlaget var lite, så følg med på om det fortsatt stemmer.)
-- Merkelappen **CONNECT BUS · API** står på meldinger som gjelder minst én linje i `connect_bus_lines.txt` **og** mangler
+- Merkelappen **API** står på meldinger som gjelder minst én linje i `connect_bus_lines.txt` **og** mangler
   RL-nummer. Manuelle meldinger med RL-nummer på de samme linjene merkes ikke. I detaljpanelet står det at meldingen trolig
   er opprettet automatisk.
 - **Storskjerm**: raden lyser gult de første 2 minuttene etter at dashbordet så den første gang (`CB_GLOW_MS` i `index.html`).
