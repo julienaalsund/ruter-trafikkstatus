@@ -56,7 +56,9 @@ Serveren kjører hos Render og henter koden fra GitHub. Passordet ligger bare ho
   - faktisk avgang er mindre enn 3 min etter planlagt avgang, og
   - den ikke er «kjørt for tidlig», det vil si faktisk avgang mer enn 15 sek før planlagt avgang.
   På siste holdeplass finnes ingen avgang, der brukes ankomsttid (og tidlig ankomst er greit). Passeringer uten faktisk tid telles ikke.
-- **T-bane og båt (usikker)**: sanntidsdataene fra Entur er ikke helt til å stole på. Tallet viser det Entur leverer, men vises stiplet, svakere og merket «usikker».
+- **T-bane og båt (usikker)**: vi vet ikke sikkert hvilket tog eller hvilken båt som kjører hvilken tur. Sanntiden lages ved at
+  de som kjører, kobles til den turen i ruteplanen de mest sannsynlig hører til. Ved store forsinkelser er det vanskeligere å gjette
+  riktig tur, og da blir tallene og varslene mer usikre. Derfor vises de stiplet, svakere og merket «usikker».
 - **Bybuss / regionbuss**: linjefargen i Enturs linjeregister. Rød (`#E60000`) = bybuss, grønn (`#76A300`) = regionbuss.
 - **Avvik**: Ruters avviksmeldinger (Entur SIRI-SX). «Pågående» = gyldig nå, «Kommende» = starter senere. Lukkede meldinger vises ikke.
 - **Vises på**: antall holdeplasser der kunden ser meldingen. Meldinger som bare er koblet til en linje
@@ -107,6 +109,8 @@ forventet forsinkelse ved neste stopp. Det gir varsel når
 - **stemmer ikke**: forsinkelsen avviker med minst 5 min og minst 40 % fra det meldingen oppgir
 - **ferdig kjørt**: avgangen har kjørt siste stopp, men meldingen er fortsatt aktiv
 - **kansellert**: avgangen er innstilt, men meldingen sier bare forsinket
+- **kjører likevel**: meldingen sier innstilt (innstilt, kansellert, utgår, kjøres ikke), men avgangen har passert stopp.
+  Nevner meldingen holdeplasser (delvis innstilt), teller bare passerte stopp blant dem.
 
 «Kjørt inn» og «stemmer ikke» sjekkes bare når avgangen har passert minst ett stopp. Før start er forventet tid som regel bare
 rutetiden, så det er ingenting å sammenligne med. Da står det «Ikke startet – kan ikke sjekkes mot sanntid ennå».
@@ -122,8 +126,11 @@ Grensene endres øverst i `server.py` (`RT_CAUGHT_UP_MIN`, `RT_MISMATCH_MIN`, `R
 
 ## Avganger som mangler avviksmelding
 Den røde stripa varsler også om avganger som trolig burde hatt en avviksmelding, men ikke har det:
-- **Forsinket til start**: avgangen har ikke gått fra første stopp, og er minst 10 min forsinket
-  (planlagt avgang passert med 10 min, eller forventet avgang 10 min eller mer etter planen).
+- **Forsinket til start**: avgangen har ikke gått fra første stopp, planlagt avgang er passert med minst 10 min, og
+  - avgangen har **ikke fått ny tid** (forventet avgang fra første stopp er lik planen), eller
+  - den **nye tiden er passert** (med 2 min slingring) uten at avgangen har kjørt.
+  Har avgangen fått en ny tid som ikke er passert ennå, varsles det bare når den nye tiden er **20 min eller mer** etter planen
+  (da også før planlagt avgang). Grensene: `MISS_FOLLOWUP_MIN`, `MISS_ACUTE_MIN`, `NEW_TIME_MIN`, `NEW_TIME_GRACE_MIN` i `server.py`.
 - **Innstilt**: avgangen er innstilt (varsles fra 60 min før planlagt avgang).
 - **Ingen sanntid**: planlagt avgang er passert med 10 min, men avgangen har ingen sanntid i JourneyPlanner. Enten kjører ikke bussen,
   eller så er den ikke logget på vognløpet («sanntidsfeil ute av drift»). Sjekkes hvert 2. minutt for startholdeplassene til
@@ -144,6 +151,7 @@ Bytt med bryteren øverst til høyre, eller åpne **http://localhost:8000/#arbei
 I **Arbeidsvisning**:
 - tilpasser siden seg skjermstørrelsen. På bred skjerm (tre kolonner) fyller den vinduet: «I rute» ligger nederst, og feltene viser så mange meldinger per side som får plass. På smalere skjerm kan siden rulles, og det vises 5 per side.
 - blar du side for side i hvert felt med ▲ ▼
+- åpner **ⓘ Om varslene** (øverst, og til høyre i den røde stripa) en forklaring av hva varslene fanger opp og ikke
 - klikker du på en melding for å åpne detaljpanelet til høyre. Panelet viser:
   - et lite oversiktskart med holdeplassene som har meldingen, og målestokk. Gjelder meldingen én avgang, vises ruten i blått.
     Kartrutene er grå kart fra Kartverket og hentes av nettleseren. Uten nett vises bare prikkene.

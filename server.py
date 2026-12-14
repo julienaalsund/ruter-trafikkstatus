@@ -57,6 +57,8 @@ MISS_FOLLOWUP_MIN = 10    # forsinket til start minst så mye: "Følg opp med op
 MISS_ACUTE_MIN = 20       # så lenge etter planlagt avgang uten melding: "Mangler avviksmelding"
 NORT_CHECK_SECONDS = 120  # hvor ofte avganger uten sanntid sjekkes i JourneyPlanner
 CANCEL_AHEAD_MIN = 60     # innstilte avganger varsles fra så lenge før planlagt avgang
+NEW_TIME_MIN = 1          # forventet avgang fra første stopp minst så mye etter planen = avgangen har fått ny tid
+NEW_TIME_GRACE_MIN = 2    # den nye tiden regnes som passert så lenge etter, uten at avgangen har kjørt
 
 ET_URL = "https://api.entur.io/realtime/v1/rest/et?datasetId=RUT"
 SX_URL = "https://api.entur.io/realtime/v1/rest/sx?datasetId=RUT"
@@ -656,6 +658,8 @@ def parse_situations(sx_xml, now):
 # ---------------------------------------------------------------- sanntidssjekk
 
 STATED_DELAY_RE = re.compile(r"(\d+)\s*min\w*\.?\s+forsinket", re.IGNORECASE)
+# meldingen sier at avgangen er innstilt (brukes til «kjører likevel»)
+CANCEL_WORD_RE = re.compile(r"\b(innstil\w*|kanseller\w*|utgår|kjøres ikke)\b", re.IGNORECASE)
 
 
 def check_realtime(et_xml, situations, now):
@@ -665,6 +669,7 @@ def check_realtime(et_xml, situations, now):
       mismatch  - forsinkelsen i meldingen avviker tydelig fra sanntid
       finished  - avgangen har kjørt siste stopp, men meldingen er fortsatt aktiv
       cancelled - avgangen er innstilt, men meldingen sier bare forsinket
+      runs      - meldingen sier innstilt, men avgangen har passert (berørte) stopp
     """
     root = ET.fromstring(et_xml)
     index = {}
@@ -697,6 +702,7 @@ def check_realtime(et_xml, situations, now):
         m = STATED_DELAY_RE.search(sit["summary"] + " " + (sit.get("description") or ""))
         stated = int(m.group(1)) if m else None
         about_delay = stated is not None or "forsink" in sit["summary"].lower()
+        about_cancel = bool(CANCEL_WORD_RE.search(sit["summary"] + " " + (sit.get("description") or "")))
         affected = set(sit.get("quays") or [])
         for j in sit["journeys"]:
             evj = index.get(j["ref"])
@@ -732,6 +738,12 @@ def check_realtime(et_xml, situations, now):
             })
             if cancelled and about_delay:
                 rt.update(flag="cancelled", short="kansellert", text="Kansellert: avgangen er innstilt, men meldingen sier bare forsinket")
+            elif about_cancel and not cancelled and sit["status"] == "active" and (
+                    ran := [c for c in rec if not c["cancelled"] and (not affected or c["quay"] in affected)]):
+                # meldingen sier innstilt, men avgangen har passert stopp (bare de berørte stoppene når meldingen nevner noen)
+                rt.update(flag="runs", short="kjører likevel",
+                          text=f"Kjører likevel: meldingen sier innstilt, men avgangen har passert {len(ran)} "
+                               f"{'berørt ' if affected else ''}stopp (sist {ran[-1]['name'] or '?'})")
             elif finished and sit["status"] == "active":
                 rt.update(flag="finished", short="ferdig kjørt",
                           text="Ferdig kjørt: avgangen har kjørt siste stopp, men meldingen er fortsatt aktiv")
@@ -811,7 +823,9 @@ def check_nort(et_refs, now):
 def missing_messages(et_xml, situations, now):
     """
     Avganger som trolig burde hatt en avviksmelding, men ikke har det:
-      late       - ikke startet, og minst MISS_FOLLOWUP_MIN min forsinket til start (planlagt avgang passert, eller forventet senere)
+      late       - ikke startet, og minst MISS_FOLLOWUP_MIN min etter planlagt avgang, når avgangen ikke har fått ny tid
+                   eller den nye tiden er passert (med NEW_TIME_GRACE_MIN). Ny tid som ikke er passert gir varsel bare når
+                   den er minst MISS_ACUTE_MIN min etter planen.  reason: notime | passed | bigdelay
       cancelled  - innstilt avgang
       nort       - planlagt avgang passert med minst MISS_FOLLOWUP_MIN min, men ingen sanntid (mulig "sanntid ute av drift")
     level: "followup" (Følg opp med operatør) eller "missing" (Mangler avviksmelding: over MISS_ACUTE_MIN min etter planlagt avgang,
@@ -857,7 +871,15 @@ def missing_messages(et_xml, situations, now):
             if rec:
                 continue   # har startet
             expected = parse_time(text(f, "ExpectedDepartureTime") or text(f, "ExpectedArrivalTime"))
-            delay = (max(expected or now, now) - aimed).total_seconds() / 60
+            new_late = (expected - aimed).total_seconds() / 60 if expected else 0
+            if new_late < NEW_TIME_MIN:                       # ingen ny tid
+                reason, delay = "notime", since
+            elif now < expected + timedelta(minutes=NEW_TIME_GRACE_MIN):
+                reason, delay = "bigdelay", new_late          # ny tid, ikke passert: bare varsel ved stor forsinkelse
+                if new_late < MISS_ACUTE_MIN:
+                    continue
+            else:
+                reason, delay = "passed", since               # ny tid passert uten at avgangen har kjørt
             if delay < MISS_FOLLOWUP_MIN:
                 continue
             kind = "late"
@@ -870,7 +892,7 @@ def missing_messages(et_xml, situations, now):
             q = text(c, "StopPointRef")
             need_names.add(q)
             return [q, a.isoformat() if a else None, e.isoformat() if e else None, recorded, text(c, "Cancellation") == "true"]
-        out.append({"ref": ref, "kind": kind, "level": level, "line": lobj(line_id),
+        out.append({"ref": ref, "kind": kind, "level": level, "line": lobj(line_id), "reason": reason if kind == "late" else None,
                     "dep": aimed.isoformat(), "since": round(since, 1), "delay": None if delay is None else round(delay, 1),
                     "expected": calls and (text(f, "ExpectedDepartureTime") or None),
                     "vehicle": text(evj, "VehicleRef"),

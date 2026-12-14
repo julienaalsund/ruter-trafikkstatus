@@ -29,7 +29,7 @@
   .hpill.up { background: #173a5a; color: var(--blue); }
   .dv .t .rtw { flex: none; font-size: 12px; font-weight: 600; color: #ffd2cf; background: #6b2622; border-radius: 8px; padding: 1px 8px; }
   .rtbar { flex: none; display: flex; align-items: center; gap: 10px; min-width: 0; overflow: hidden; white-space: nowrap;
-           background: #4a1d1a; border: 1px solid #8a332d; border-radius: 8px; padding: 8px 14px; color: #ffd2cf; font-size: 19px; }
+           background: #4a1d1a; border: 1px solid #8a332d; border-radius: 8px; padding: 9px 16px; color: #ffd2cf; font-size: 22px; }
   body.has-rt:not(.work) main { gap: 10px; }
   body.has-rt:not(.work) .dv { height: 59px; }
   body.has-rt:not(.work) .panel .list { gap: 5px; }
@@ -37,9 +37,9 @@
   body.has-rt:not(.work) .pr { padding-top: 5px; padding-bottom: 5px; }
   .rtbar .rth { font-weight: 700; flex: none; }
   .rtbar .rti { display: flex; align-items: center; gap: 8px; background: #6b2622; border-radius: 6px; padding: 4px 12px 4px 5px; min-width: 0; flex: 0 1 auto; }
-  .rtbar .rti .badge { height: 28px; min-width: 32px; font-size: 16px; }
-  body.work .rtbar { font-size: 16px; padding: 6px 12px; }
-  body.work .rtbar .rti .badge { height: 24px; min-width: 28px; font-size: 14px; }
+  .rtbar .rti .badge { height: 32px; min-width: 36px; font-size: 18px; }
+  body.work .rtbar { font-size: 18px; padding: 6px 12px; }
+  body.work .rtbar .rti .badge { height: 26px; min-width: 30px; font-size: 15px; }
   .rtbar .rti b { flex: none; }
   .rtbar .rti .rtt { overflow: hidden; text-overflow: ellipsis; opacity: .85; min-width: 0; }
   .rtbar .rtmore { flex: none; opacity: .8; }
@@ -201,6 +201,16 @@
   .toggle button { all: unset; cursor: pointer; font-size: 15px; padding: 5px 14px; border-radius: 6px; color: var(--muted); }
   .toggle button.on { background: #454b57; color: var(--text); font-weight: 600; }
   .nav { display: none; }
+  /* ⓘ Om varslene (bare i Arbeidsvisning) */
+  .infobtn { all: unset; display: none; cursor: pointer; font-size: 14px; color: var(--muted); background: #2f343e; border-radius: 8px; padding: 5px 12px; margin-right: 14px; white-space: nowrap; }
+  .infobtn:hover { background: #3a404b; color: var(--text); }
+  body.work .infobtn { display: inline-block; }
+  .rtbar .infobtn.inbar { margin: 0 0 0 auto; padding: 1px 9px; background: #6b2622; color: #ffd2cf; }
+  .rtbar .infobtn.inbar:hover { background: #82302a; }
+  #drawer .info section { margin-bottom: 14px; }
+  #drawer .info h4 { margin-bottom: 6px; }
+  #drawer .info p { margin: 0 0 6px; line-height: 1.4; }
+  #drawer .info .no { color: var(--muted); }
 
   /* ---- Arbeidsvisning (laptop / liten skjerm) ---- */
   body.work, html:has(body.work) { overflow: auto; cursor: auto; }
@@ -324,6 +334,7 @@
     <span class="hpill act" id="actPill">–</span>
     <span class="hpill up" id="upPill">–</span>
     <div class="spacer"></div>
+    <button class="infobtn" data-info title="Hva varslene i den røde stripa fanger opp – og ikke">ⓘ Om varslene</button>
     <div class="toggle" id="toggle"><button data-mode="big">Storskjerm</button><button data-mode="work">Arbeidsvisning</button></div>
     <div class="updated" id="updated">Henter data …</div>
     <div class="clock" id="clock">--:--</div>
@@ -421,7 +432,7 @@ if (!SHOW_WIDE_NONE) document.getElementById("punctHint").textContent = "siste t
 document.getElementById("pTop").style.display = SIXTH_PANEL === "saker" ? "" : "none";
 document.getElementById("pPunct").style.display = SIXTH_PANEL === "irute" ? "" : "none";
 document.getElementById("footer").innerHTML = (SHOW_CARDS || SIXTH_PANEL === "irute"
-  ? `<span class="utag" style="margin-right:6px">usikker</span>Sanntidsdata for T-bane og båt fra Entur er ikke helt til å stole på – tallene viser det Entur leverer.&nbsp;&nbsp;·&nbsp;&nbsp;«I rute» = under 3 min forsinket ved avgang og ikke kjørt for tidlig (&gt;15 sek før), siste time. Bybuss = røde linjer, regionbuss = grønne linjer.&nbsp;&nbsp;·&nbsp;&nbsp;`
+  ? `<span class="utag" style="margin-right:6px">usikker</span>T-bane og båt: sanntiden kobles til ruteplanen etter beste gjetning.&nbsp;&nbsp;·&nbsp;&nbsp;«I rute» = under 3 min forsinket ved avgang og ikke kjørt for tidlig (&gt;15 sek før), siste time. Bybuss = røde linjer, regionbuss = grønne linjer.&nbsp;&nbsp;·&nbsp;&nbsp;`
   : "") + "Avviksmeldinger fra Entur (SIRI-SX), oppdateres hvert minutt." + `<span class="cbcount" id="cbCount"></span>`;
 
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -479,7 +490,7 @@ function renderCards() {
     document.getElementById("punct").innerHTML = data.cards.map(c => {
       const un = UNSURE.includes(c.key), col = pctColour(c.percent);
       const early = c.passings ? ` · ${Math.round(100 * c.early / c.passings)} % for tidlig` : "";
-      return `<div class="pr${un ? " unsure" : ""}${selectedId === "cat:" + c.key ? " sel" : ""}" data-cat="${c.key}" style="--c:${c.colour}"${un ? ' title="Sanntidsdata for denne er ikke helt til å stole på"' : ""}>
+      return `<div class="pr${un ? " unsure" : ""}${selectedId === "cat:" + c.key ? " sel" : ""}" data-cat="${c.key}" style="--c:${c.colour}"${un ? ' title="Vi vet ikke sikkert hvilket tog eller hvilken båt som kjører hvilken tur. Sanntiden lages ved at de som kjører, kobles til den turen i ruteplanen de mest sannsynlig hører til. Når det blir store forsinkelser, er det vanskeligere å gjette riktig tur, og da blir tallene og varslene mer usikre."' : ""}>
         <div class="l1"><span class="lab">${esc(c.label)}</span><span class="pc" style="color:${col}">${c.percent ?? "–"}<small> %</small></span>
           <div class="pbar"><div style="width:${c.percent ?? 0}%;background:${col}"></div></div></div>
         <div class="l2">${un ? '<span class="utag">usikker</span>' : ""}<span>${nf(c.passings)} passeringer${early}</span></div></div>`;
@@ -690,7 +701,8 @@ function renderViews() {
     if (g !== group) { barHtml += `<span class="rth${g === "Mangler avviksmelding" ? " acute" : ""}">⚠ ${g}</span>`; group = g; }
     barHtml += html;
   }
-  bar.innerHTML = barHtml + (items.length > BAR_MAX ? `<span class="rtmore">+${items.length - BAR_MAX} til</span>` : "");
+  bar.innerHTML = barHtml + (items.length > BAR_MAX ? `<span class="rtmore">+${items.length - BAR_MAX} til</span>` : "")
+    + (work ? `<button class="infobtn inbar" data-info title="Hva varslene fanger opp – og ikke">ⓘ</button>` : "");
 
   const t = x => x ? Date.parse(x) : 0;
   const byCreatedDesc = (a, b) => t(b.created) - t(a.created);
@@ -990,7 +1002,46 @@ function missText(m) {
   const dep = `kl. ${hm(new Date(m.dep))} fra ${m.from || "?"}`;
   if (m.kind === "cancelled") return `${dep} · innstilt`;
   if (m.kind === "nort") return `${dep} · ingen sanntid (${Math.round(m.since)} min siden planlagt avgang)`;
-  return `${dep} · +${Math.round(m.delay)} min til start`;
+  const nt = m.expected ? hm(new Date(m.expected)) : "?";
+  if (m.reason === "passed") return `${dep} · ny tid ${nt} passert · +${Math.round(m.delay)} min`;
+  if (m.reason === "bigdelay") return `${dep} · ny tid ${nt} · +${Math.round(m.delay)} min`;
+  return `${dep} · +${Math.round(m.delay)} min, ingen ny tid`;
+}
+// Forklaring av den røde stripa: hva som oppdages og ikke. Tallene følger grensene øverst i server.py.
+// NB: #drawer .db p har white-space: pre-wrap, så hver <p> må stå på én linje.
+function renderInfoDrawer(el) {
+  const close = `<button class="close" id="dClose" title="Lukk (Esc)">×</button>`;
+  const sec = (title, ps, cls = "") => `<section class="box${cls}"><h4>${title}</h4>${ps.map(p => `<p>${p}</p>`).join("")}</section>`;
+  el.innerHTML = `<div class="dh"><div class="dt"><h3>Om varslene i den røde stripa</h3><div class="dsub"><span class="muted">Sjekkes automatisk hvert minutt mot sanntid fra Entur</span></div></div>${close}</div>
+    <div class="db info">
+      ${sec("⚠ Avganger som mangler avviksmelding", [
+        "<b>Forsinket til start:</b> avgangen har ikke gått fra første stopp, planlagt avgang er passert med minst 10 min, og avgangen har <b>ikke fått ny tid</b>, eller den nye tiden er passert (2 min slingring) uten at den har kjørt.",
+        "Har avgangen fått en ny tid som ikke er passert ennå, varsles det bare når den nye tiden er <b>20 min eller mer</b> etter planen.",
+        "<b>Innstilt:</b> avgangen er innstilt. Varsles fra 60 min før planlagt avgang.",
+        "<b>Ingen sanntid:</b> minst 10 min etter planlagt avgang har avgangen fortsatt ingen sanntid, på en linje som ellers sender sanntid. Bussen kjører ikke, eller er ikke logget på vognløpet. Sjekkes hvert 2. minutt.",
+        "<b>Følg opp med operatør</b> fram til 20 min etter planlagt avgang, deretter <b>Mangler avviksmelding</b> (mørkere rødt, først i stripa). Innstilte avganger står alltid som «Mangler avviksmelding».",
+        "Varselet forsvinner når avgangen starter, får sanntid, får en avviksmelding eller er ferdig etter planen.",
+        "Som avviksmelding teller en aktiv melding på <b>avgangen</b> eller på <b>hele linjen</b>.",
+      ])}
+      ${sec("⚠ Stemmer ikke med sanntid", [
+        "Gjelder aktive meldinger om én bestemt avgang:",
+        "<b>Kjørt inn:</b> meldingen sier minst 3 min forsinket, men avgangen er nå under 3 min forsinket.",
+        "<b>Sanntid X min:</b> meldingen oppgir en forsinkelse som avviker fra sanntid med minst 5 min og minst 40 %.",
+        "<b>Kansellert:</b> meldingen sier forsinket, men avgangen er innstilt.",
+        "<b>Kjører likevel:</b> meldingen sier innstilt, men avgangen har passert stopp. Nevner meldingen holdeplasser, teller bare de.",
+        "<b>Ferdig kjørt:</b> avgangen har kjørt siste stopp, men meldingen er fortsatt aktiv.",
+        "Forsinkelsen sammenlignes bare når avgangen har passert minst ett stopp. Før start er sanntid som regel bare rutetiden.",
+      ])}
+      ${sec("Dette fanges ikke opp – og verdt å vite", [
+        "Forsinkelser som oppstår <b>underveis</b> på en tur som allerede har startet. Bare forsinkelse til start varsles.",
+        "Avganger som har en melding bare på en <b>holdeplass</b>, ikke på avgangen eller linjen, regnes som uten melding og kan derfor få varsel.",
+        "En buss som kjører, men på <b>feil vognløp</b>, kan ikke ses direkte: Entur har ingen kjøretøyposisjoner for Ruter. Det vi ser er at avgangen mangler sanntid.",
+        "Linjer som ikke sender sanntid i det hele tatt, og avganger uten sanntid mer enn 90 min etter planlagt avgang.",
+        "Avganger som kjører <b>for tidlig</b>, og meldinger om holdeplasser eller omkjøringer uten en bestemt avgang.",
+        "<b>T-bane og båt er usikre:</b> Vi vet ikke sikkert hvilket tog eller hvilken båt som kjører hvilken tur. Sanntiden lages ved at de som kjører, kobles til den turen i ruteplanen de mest sannsynlig hører til. Når det blir store forsinkelser, er det vanskeligere å gjette riktig tur, og da blir tallene og varslene mer usikre.",
+        "Storskjerm viser maks 4 varsler («+N til»); Arbeidsvisning viser alle.",
+      ], " no")}
+    </div>`;
 }
 function renderMissDrawer(el) {
   const close = `<button class="close" id="dClose" title="Lukk (Esc)">×</button>`;
@@ -1005,7 +1056,9 @@ function renderMissDrawer(el) {
   const title = m.level === "missing" ? "Mangler avviksmelding" : "Følg opp med operatør";
   const why = m.kind === "cancelled" ? `Avgangen er innstilt.`
     : m.kind === "nort" ? `Planlagt avgang ${t(m.dep)} er passert med ${Math.round(m.since)} min, men avgangen har ingen sanntid. Enten kjører ikke bussen, eller så er den ikke logget på vognløpet (sanntidsfeil ute av drift).`
-    : `Avgangen har ikke startet. Planlagt avgang ${t(m.dep)}${m.expected ? `, forventet ${t(m.expected)}` : ""} – ${Math.round(m.delay)} min forsinket til start.`;
+    : m.reason === "passed" ? `Avgangen har fått ny tid ${t(m.expected)} (planlagt ${t(m.dep)}), men den tiden er passert uten at avgangen har kjørt. Nå ${Math.round(m.delay)} min forsinket til start.`
+    : m.reason === "bigdelay" ? `Avgangen har fått ny tid ${t(m.expected)}, ${Math.round(m.delay)} min etter planlagt avgang ${t(m.dep)}. Så stor forsinkelse bør ha en avviksmelding.`
+    : `Avgangen har ikke startet og har ikke fått noen ny tid. Planlagt avgang ${t(m.dep)} – ${Math.round(m.delay)} min forsinket til start.`;
   const todo = m.level === "missing" ? "Det bør opprettes en avviksmelding."
     : `Følg opp med operatør. Er det fortsatt ingen melding kl. ${hm(acuteAt)} (20 min etter planlagt avgang), regnes den som manglende avviksmelding.`;
   const kv = [["Planlagt avgang", t(m.dep)], m.expected && ["Forventet avgang", t(m.expected)], m.vehicle && ["Kjøretøy", esc(m.vehicle)], ["Tur-ID", esc(m.ref)]]
@@ -1033,6 +1086,7 @@ function renderDrawer() {
   if (!work || !selectedId) return;
   if (selectedId.startsWith("cat:")) { renderCatDrawer(el); return; }
   if (selectedId.startsWith("miss:")) { renderMissDrawer(el); return; }
+  if (selectedId === "info") { renderInfoDrawer(el); return; }
   // Bokser i kolonner: så mange kolonner på minst COL_MIN px som får plass i panelet
   const COL_MIN = 400, GAP = 12;
   const inner = document.getElementById("drawer").clientWidth - 40;
@@ -1253,6 +1307,7 @@ function renderCatDrawer(el) {
     <p class="muted" style="font-size:12px;margin-top:6px">Målte tider gir nesten aldri nøyaktig 0 sekunder, eller samme sekund to stopp på rad. Høye andeler her tyder på at tidene er satt lik planen eller kopiert videre, og ikke målt på hvert stopp. Til sammenligning har bybuss vanligvis godt under 1 % på begge.</p>`;
 
   el.innerHTML = head + `<div class="db" data-id="${esc(selectedId)}"><div class="cols">
+    ${UNSURE.includes(key) ? `<div class="cbnote" style="background:#2f343e;border-color:#4a505c;color:#d3d7de"><span class="utag">usikker</span> Vi vet ikke sikkert hvilket tog eller hvilken båt som kjører hvilken tur. Sanntiden lages ved at de som kjører, kobles til den turen i ruteplanen de mest sannsynlig hører til. Når det blir store forsinkelser, er det vanskeligere å gjette riktig tur, og da blir tallene mer usikre.</div>` : ""}
     ${box("Fordeling av avvik", hist)}
     ${box("Datakvalitet", quality)}
     ${box("Per linje – dårligst først", lines)}
@@ -1273,6 +1328,12 @@ document.addEventListener("click", e => {
   if (e.target.closest("#dClose")) { closeDrawer(); return; }
   const zb = e.target.closest("[data-zoom]");
   if (zb) { if (!zb.disabled) mapZoomBy(Number(zb.dataset.zoom)); return; }
+  if (e.target.closest("[data-info]")) {
+    selectedId = "info"; mapView = null;
+    document.body.classList.add("drawer-open");
+    document.querySelectorAll(".dv.sel, .pr.sel, .rti.sel").forEach(x => x.classList.remove("sel"));
+    renderDrawer(); return;
+  }
   const cn = e.target.closest("[data-cnav]");
   if (cn) { if (!cn.disabled && catState) { catState.page += Number(cn.dataset.cnav); renderDrawer(); } return; }
   const pr = e.target.closest(".pr[data-cat]");
