@@ -145,6 +145,8 @@
   .rl { flex: none; margin-left: auto; font-size: 13px; font-weight: 500; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap;
         text-decoration: none; border-radius: 4px; padding: 1px 5px; }
   a.rl:hover { background: #454b57; color: var(--text); text-decoration: underline; }
+  .rtbar .rti .rl { margin-left: 2px; padding: 0 6px; font-size: .8em; color: #ffd2cf; background: rgba(0,0,0,.25); }
+  .rtbar .rti a.rl:hover { background: rgba(0,0,0,.45); color: #fff; }
   #drawer .db .kv .rl { margin-left: 0; padding: 0; font-size: inherit; color: var(--blue); }
   .panel { background: var(--panel); border-radius: 8px; padding: 18px 20px; display: flex; flex-direction: column; min-height: 0; overflow: hidden;
            border-top: 4px solid var(--accent, var(--muted)); }
@@ -262,7 +264,8 @@
   #drawer .db h4 { font-size: 12px; text-transform: uppercase; letter-spacing: .6px; color: var(--muted); font-weight: 600; margin-bottom: 5px; }
   #drawer .db p { white-space: pre-wrap; color: #dde1e7; }
   #drawer .db .lines { display: flex; flex-wrap: wrap; gap: 5px; }
-  #drawer .db .kv { display: grid; grid-template-columns: 120px 1fr; gap: 3px 10px; }
+  #drawer .db .kv { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 3px 10px; }
+  #drawer .db .kv > span { min-width: 0; overflow-wrap: anywhere; }   /* lange ID-er (tur-ID, saksnummer) brytes i stedet for å flyte over */
   #drawer .db .kv span:nth-child(odd) { color: var(--muted); }
   #drawer .db ul { list-style: none; }
   #drawer .db li.cur { color: var(--orange); font-weight: 600; }
@@ -690,7 +693,7 @@ function renderViews() {
     ...miss.filter(m => m.level === "followup").map(m => ["Følg opp med operatør",
       `<span class="rti${sel("miss:" + m.ref)}" data-id="miss:${esc(m.ref)}">${m.line ? badge(m.line) : ""}<span class="rtt">${esc(missText(m))}</span></span>`]),
     ...rtList.map(s => ["Stemmer ikke med sanntid",
-      `<span class="rti${sel(s.id)}" data-id="${esc(s.id)}" title="${esc(s.summary)}">${badges(s.lines, 2)}<b>${esc(s.rtFlag.short)}</b><span class="rtt">${esc(s.rtFlag.text.replace(/^[^:]+:\s*/, ""))}</span></span>`]),
+      `<span class="rti${sel(s.id)}" data-id="${esc(s.id)}" title="${esc(s.summary)}">${badges(s.lines, 2)}<b>${esc(s.rtFlag.short)}</b><span class="rtt">${esc(s.rtFlag.text.replace(/^[^:]+:\s*/, ""))}</span>${rlLink(s)}</span>`]),
   ];
   const bar = document.getElementById("rtBar");
   bar.style.display = items.length ? "" : "none";
