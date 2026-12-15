@@ -437,6 +437,7 @@ const ROWS = SHOW_CARDS ? 3 : 5; // antall meldinger per felt (færre når bokse
 const WIDE_SHARE = 2 / 3;     // "Vises på flest holdeplasser": minst denne andelen av linjens stopp
 const FEEDBACK_NAME = "Julie Naalsund";            // Tilbakemelding (Arbeidsvisning): hvem tilbakemeldinger går til
 const FEEDBACK_EMAIL = "julie.naalsund@ruter.no";
+const FEEDBACK_CC = "emelie.stenseth@ruter.no";     // på kopi i e-posten ("" = ingen)
 const OLD_DAYS = 7;           // pågående meldinger eldre enn dette får rød merkelapp
 const HORIZON_HOURS = 12;     // Storskjerm: «Sist opprettet» = opprettet siste så mange timer, «Avsluttes / Starter snarest» = slutter / starter innen så mange timer (0 = alle)
                               // Arbeidsvisning: velges i «Tidsgrense» øverst (huskes per nettleser, standard HORIZON_HOURS)
@@ -1280,7 +1281,7 @@ function fbContext() {
 function fbMailto() {
   const body = (fbShot ? "(Skjermbilde er kopiert – lim inn her med Ctrl+V)\n\n" : "") +
     `Hei ${FEEDBACK_NAME.split(" ")[0]},\n\n\n\n---\nSendt fra Trafikkstatus-dashbordet\n${fbContext()}`;
-  return `mailto:${FEEDBACK_EMAIL}?subject=${encodeURIComponent("Tilbakemelding: Trafikkstatus-dashbord")}&body=${encodeURIComponent(body)}`;
+  return `mailto:${FEEDBACK_EMAIL}?${FEEDBACK_CC ? `cc=${encodeURIComponent(FEEDBACK_CC)}&` : ""}subject=${encodeURIComponent("Tilbakemelding: Trafikkstatus-dashbord")}&body=${encodeURIComponent(body)}`;
 }
 function renderFeedbackDrawer(el) {
   const close = `<button class="close" id="dClose" title="Lukk (Esc)">×</button>`;
@@ -1297,7 +1298,7 @@ function renderFeedbackDrawer(el) {
     <div class="db fb">
       <section class="box"><h4>Kontakt</h4>
         <p>Har du forslag, feil eller spørsmål om dashbordet? Ta kontakt.</p>
-        <p class="who" style="margin-top:8px">${esc(FEEDBACK_NAME)}</p><p class="mail">${esc(FEEDBACK_EMAIL)}</p>
+        <p class="who" style="margin-top:8px">${esc(FEEDBACK_NAME)}</p><p class="mail">${esc(FEEDBACK_EMAIL)}</p>${FEEDBACK_CC ? `<p class="muted" style="margin-top:4px">E-posten sendes med kopi til ${esc(FEEDBACK_CC)}</p>` : ""}
         <div class="btns">
           <a class="btn${mailReady ? " pri" : ""}" href="${esc(fbMailto())}">✉ ${fbShot ? "Åpne e-post" : "Send e-post"}</a>
           <a class="btn" href="https://teams.microsoft.com/l/chat/0/0?users=${encodeURIComponent(FEEDBACK_EMAIL)}" target="_blank" rel="noopener">Chat i Teams</a>

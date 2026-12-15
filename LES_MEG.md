@@ -178,7 +178,7 @@ I **Arbeidsvisning**:
   Storskjerm er alltid mørk. Fargene for begge temaene står som variabler øverst i `<style>` i `index.html`
   (`:root` for mørkt, `html:has(body.work.light)` for lyst). I lyst tema vises kartet uten mørkning.
 - åpner **✉ Tilbakemelding** (øverst) et panel med kontaktinformasjon (`FEEDBACK_NAME`, `FEEDBACK_EMAIL` øverst i scriptet):
-  - **Send e-post** åpner e-postprogrammet med ferdig emne. Teksten har med tidspunkt, tidsgrense, tema og meldingen som var åpen.
+  - **Send e-post** åpner e-postprogrammet med ferdig emne og kopi til `FEEDBACK_CC`. Teksten har med tidspunkt, tidsgrense, tema og meldingen som var åpen.
   - **Chat i Teams** åpner en chat i Teams, og **Kopier e-post** kopierer adressen.
   - **Ta med skjermbilde** (på som standard, kan fjernes): «Ta skjermbilde» ber nettleseren om å dele fanen, tar bilde av siden slik
     den var før Tilbakemelding ble åpnet, og kopierer det til utklippstavla. Lim det inn i e-posten med Ctrl+V, eller last det ned.
