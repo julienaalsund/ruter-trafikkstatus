@@ -164,9 +164,9 @@ Den røde stripa varsler også om avganger som trolig burde hatt en avviksmeldin
 **Dempede varsler** (knappen «Varsler: alle / dempet» i toppfeltet, både Storskjerm og Arbeidsvisning):
 er det flere enn `DAMP_MAX` (10) varsler i den røde og lilla stripa til sammen, vises bare de 10 viktigste. Stripa viser «N dempet»,
 og i Arbeidsvisning kan man klikke på det for å se alle. Viktigst først (`alertTier` i `index.html`), og innen samme nivå størst forsinkelse:
-1. Innstilt avgang uten melding (dempes aldri)
-2. Ikke startet, over 20 min etter planen (Mangler avviksmelding)
-3. Stemmer ikke med sanntid
+1. Stemmer ikke med sanntid (dempes aldri, men teller med i de 10)
+2. Innstilt avgang uten melding
+3. Ikke startet, over 20 min etter planen (Mangler avviksmelding)
 4. Ikke startet, 15–20 min (Følg opp med operatør)
 5. Forsinket underveis, ingen sanntid, rekker trolig ikke neste tur
 
