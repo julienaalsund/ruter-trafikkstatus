@@ -76,7 +76,9 @@ I detaljpanelet vises det som er likt én gang, og under «Meldingene i saken» 
 - **Starter snarest (neste 12 timer)**: kommende meldinger som starter innen 12 timer, den som starter først øverst.
 
 Langvarige meldinger og meldinger som starter langt fram, er ikke operative nå og vises derfor ikke i «Avsluttes snarest» og
-«Starter snarest» (de dukker opp når de kommer innenfor 12 timer). Tallene øverst («pågående», «kommende») viser fortsatt alle.
+«Starter snarest» (de dukker opp når de kommer innenfor 12 timer). Tallene øverst følger grensen og er de samme som i feltene:
+«pågående» er meldinger som avsluttes innen grensen, og «kommende» er meldinger som starter innen grensen (f.eks. «20 pågående (12 t)»).
+Med «Ingen grense» vises alle pågående og kommende.
 
 Grensen på 12 timer gjelder alltid i Storskjerm (`HORIZON_HOURS` i `index.html`, 0 = ingen grense).
 I Arbeidsvisning velger du grensen selv i **Tidsgrense** øverst: 6, 12, 24 eller 48 timer, eller «Ingen grense».

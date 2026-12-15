@@ -748,8 +748,6 @@ function renderViews() {
   const t = x => x ? Date.parse(x) : 0;
   const byCreatedDesc = (a, b) => t(b.created) - t(a.created);
 
-  document.getElementById("actPill").textContent = `${active.length} pågående`;
-  document.getElementById("upPill").textContent = `${upcoming.length} kommende`;
 
   const now = new Date(), today = dayKey(now);
   // Tidsgrense: Storskjerm = HORIZON_HOURS, Arbeidsvisning = valgt i «Tidsgrense» (0 = ingen)
@@ -798,6 +796,9 @@ function renderViews() {
     const st = toDate(s.start), en = toDate(s.end);
     return `<span>${periodText(st, en, now)}</span><span class="hi right">om ${duration(st - now)}</span>`;
   }, H > 0 ? `Ingen meldinger starter de neste ${H} timene.` : "Ingen kommende meldinger.");
+  // Tallene øverst følger tidsgrensen: pågående = avsluttes innen grensen, kommende = starter innen grensen (som feltene)
+  document.getElementById("actPill").textContent = H > 0 ? `${ending.length} pågående (${H} t)` : `${active.length} pågående`;
+  document.getElementById("upPill").textContent = H > 0 ? `${starting.length} kommende (${H} t)` : `${upcoming.length} kommende`;
   total("tStart", "Starter i dag:", upcoming.filter(s => s.start && dayKey(new Date(s.start)) === today).length); // fram til midnatt, uansett tidsgrense
 
   // Teller nederst: Connect Bus-meldinger via API opprettet i dag (også avsluttede, så lenge Entur har dem)
