@@ -790,7 +790,7 @@ function renderViews() {
     const bar = st ? `<span class="pb"><div style="width:${Math.round(100 * Math.max(0, Math.min(1, (en - now) / (en - st))))}%"></div></span>` : "";
     return `<span>${periodText(st, en, now)}</span>${bar}<span class="hi right">${duration(en - now)} igjen</span>`;
   }, H > 0 ? `Ingen pågående meldinger avsluttes de neste ${H} timene.` : "Ingen pågående meldinger med sluttid.");
-  total("tEnd", "Avsluttes i dag:", ending.filter(s => dayKey(new Date(s.end)) === today).length);
+  total("tEnd", "Avsluttes i dag:", active.filter(s => s.end && dayKey(new Date(s.end)) === today).length); // fram til midnatt, uansett tidsgrense
 
   // Starter snarest
   const starting = upcoming.filter(s => s.start && t(s.start) <= horizon).sort((a, b) => t(a.start) - t(b.start));
@@ -798,7 +798,7 @@ function renderViews() {
     const st = toDate(s.start), en = toDate(s.end);
     return `<span>${periodText(st, en, now)}</span><span class="hi right">om ${duration(st - now)}</span>`;
   }, H > 0 ? `Ingen meldinger starter de neste ${H} timene.` : "Ingen kommende meldinger.");
-  total("tStart", "Totalt:", starting.length);
+  total("tStart", "Starter i dag:", upcoming.filter(s => s.start && dayKey(new Date(s.start)) === today).length); // fram til midnatt, uansett tidsgrense
 
   // Teller nederst: Connect Bus-meldinger via API opprettet i dag (også avsluttede, så lenge Entur har dem)
   const cbDay = dayKey(new Date());

@@ -92,7 +92,8 @@ Disse to feltene er skjult. Sett `SHOW_WIDE_NONE = true` for å få dem tilbake,
 Helt til høyre på hver melding står RuterLogg-nummeret, for eksempel **RL 78889** for `RUT:SituationNumber:2026-78889-1`.
 Sammenslåtte saker viser sakens felles nummer. Meldinger uten slikt nummer (for eksempel `SM-…`) får ikke noe RL-nummer.
 
-Nederst i hvert felt står totalen: «Opprettet i dag» for Sist opprettet (alle opprettet i dag, også de utenfor grensen), «Avsluttes i dag» for Avsluttes snarest, og «Totalt» for de andre.
+Nederst i hvert felt står totalen for i dag, fram til midnatt og uansett tidsgrense: «Opprettet i dag» for Sist opprettet,
+«Avsluttes i dag» for Avsluttes snarest og «Starter i dag» for Starter snarest. De skjulte feltene viser «Totalt».
 
 Pågående meldinger uten sluttid som har vært aktive i over 7 dager får rød merkelapp.
 
