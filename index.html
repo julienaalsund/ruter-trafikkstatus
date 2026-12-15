@@ -247,9 +247,10 @@
   .thbtn { all: unset; display: none; cursor: pointer; font-size: 14px; color: var(--muted); background: var(--row); border-radius: 8px; padding: 5px 12px; margin-right: 14px; white-space: nowrap; }
   .thbtn:hover { background: var(--line); color: var(--text); }
   body.work .thbtn { display: inline-block; }
-  .thbtn.ervbtn { display: inline-block; }
-  .thbtn.ervbtn.off { color: var(--text); background: var(--line); }
-  .rtbar .rthid { flex: none; opacity: .7; font-style: italic; }
+  .thbtn.dampbtn { display: inline-block; }
+  .thbtn.dampbtn.on { color: var(--text); background: var(--line); }
+  .rtbar .rthid { flex: none; opacity: .75; font-style: italic; white-space: nowrap; }
+  body.work .rtbar .rthid[data-undamp] { cursor: pointer; text-decoration: underline; }
   /* Tilbakemelding (bare i Arbeidsvisning) */
   #drawer .fb .who { font-size: 17px; font-weight: 600; }
   #drawer .fb .mail { color: var(--blue); }
@@ -396,7 +397,7 @@
     <div class="spacer"></div>
     <button class="infobtn" data-info title="Hva varslene i den røde stripa fanger opp – og ikke">ⓘ Om varslene</button>
     <button class="infobtn" data-feedback title="Send tilbakemelding om dashbordet">✉ Tilbakemelding</button>
-    <button class="thbtn ervbtn" id="ervBtn" title="Vis eller skjul varsler om avganger som er forsinket underveis (huskes i denne nettleseren; ?underveis=0 i adressen skjuler dem alltid)"></button>
+    <button class="thbtn dampbtn" id="dampBtn" title="Dempet: er det flere enn 10 varsler, vises bare de viktigste (huskes i denne nettleseren; ?varsler=dempet i adressen demper alltid)"></button>
     <button class="thbtn" id="themeBtn" title="Bytt mellom lyst og mørkt tema (bare Arbeidsvisning)"></button>
     <label class="hzsel" title="Tidsgrense for Sist opprettet, Avsluttes snarest og Starter snarest (bare Arbeidsvisning)">Tidsgrense
       <select id="hzSel"><option value="6">6 t</option><option value="12">12 t</option><option value="24">24 t</option><option value="48">48 t</option><option value="0">Ingen grense</option></select></label>
@@ -457,9 +458,18 @@ let byId = {};                    // saksnummer -> melding
 let selectedId = null;            // åpen melding i detaljpanelet
 let workHorizon = (() => { const v = localStorage.getItem("workHorizon"); return v !== null && !isNaN(+v) ? +v : HORIZON_HOURS; })();
 const horizonHours = () => work ? workHorizon : HORIZON_HOURS;
-// Skjul «Forsinket underveis» (kind "enroute") i stripa. Huskes per nettleser; ?underveis=0 i adressen skjuler dem alltid (storskjermer).
-const ERV_FORCED = new URLSearchParams(location.search).get("underveis") === "0";
-let hideEnroute = ERV_FORCED || localStorage.getItem("hideEnroute") === "1";
+// Dempede varsler: er det flere enn DAMP_MAX varsler i stripene, vises bare de viktigste (se alertTier).
+// Huskes per nettleser; ?varsler=dempet i adressen demper alltid (storskjermer), uten å endre det lagrede valget.
+const DAMP_MAX = 10;
+const DAMP_FORCED = new URLSearchParams(location.search).get("varsler") === "dempet";
+let damped = DAMP_FORCED || localStorage.getItem("alertsDamped") === "1";
+// 1 innstilt · 2 ikke startet, over 20 min · 3 stemmer ikke med sanntid · 4 ikke startet, 15–20 min ·
+// 5 forsinket underveis, ingen sanntid, rekker trolig ikke neste tur
+function alertTier(m) {
+  if (m.kind === "cancelled") return 1;
+  if (m.kind === "late") return m.level === "missing" ? 2 : 4;
+  return 5;
+}
 
 function setMode() {
   work = location.hash === WORK_HASH;
@@ -492,19 +502,18 @@ addEventListener("hashchange", setMode);
     if (data) { renderViews(); requestAnimationFrame(() => trimLists()); }
   });
 }
-{
-  const btn = document.getElementById("ervBtn");
-  btn.addEventListener("click", () => {
-    hideEnroute = !hideEnroute;
-    if (!ERV_FORCED) try { localStorage.setItem("hideEnroute", hideEnroute ? "1" : "0"); } catch (e) {}
-    if (data) { renderViews(); requestAnimationFrame(() => trimLists()); } else ervLabel(0);
-  });
-  ervLabel(0);
+function setDamped(v) {
+  damped = v;
+  if (!DAMP_FORCED) try { localStorage.setItem("alertsDamped", damped ? "1" : "0"); } catch (e) {}
+  if (data) { renderViews(); requestAnimationFrame(() => trimLists()); } else dampLabel(0);
 }
-function ervLabel(n) {
-  const btn = document.getElementById("ervBtn");
-  btn.classList.toggle("off", hideEnroute);
-  btn.textContent = hideEnroute ? `Underveis: skjult${n ? ` (${n})` : ""}` : "Underveis: vis";
+document.getElementById("dampBtn").addEventListener("click", () => setDamped(!damped));
+document.addEventListener("click", e => { if (e.target.closest?.("[data-undamp]")) setDamped(false); });
+dampLabel(0);
+function dampLabel(n) {
+  const btn = document.getElementById("dampBtn");
+  btn.classList.toggle("on", damped);
+  btn.textContent = damped ? `Varsler: dempet${n ? ` (${n} skjult)` : ""}` : "Varsler: alle";
 }
 document.getElementById("toggle").addEventListener("click", e => {
   const m = e.target.dataset?.mode;
@@ -794,23 +803,33 @@ function renderViews() {
   // Rød stripe over feltene, bare når noe må følges opp: avganger uten avviksmelding og meldinger som ikke stemmer med sanntid.
   // Storskjerm viser maks BAR_MAX varsler, Arbeidsvisning alle (og der kan de klikkes på).
   const rtList = all.filter(s => s.rtFlag);
-  const missAll = data.missing || [];
-  const miss = hideEnroute ? missAll.filter(m => m.kind !== "enroute") : missAll;
-  const ervHidden = missAll.length - miss.length;
-  ervLabel(ervHidden);
   const sel = id => work && id === selectedId ? " sel" : "";
-  const items = [
-    ...miss.filter(m => m.level === "missing").map(m => ["Mangler avviksmelding",
-      `<span class="rti acute${sel("miss:" + m.ref)}" data-id="miss:${esc(m.ref)}">${m.line ? badge(m.line) : ""}<span class="rtt">${esc(missText(m))}</span></span>`]),
-    ...miss.filter(m => m.level === "followup" && m.kind !== "nexttrip").map(m => ["Følg opp med operatør",
-      `<span class="rti${sel("miss:" + m.ref)}" data-id="miss:${esc(m.ref)}">${m.line ? badge(m.line) : ""}<span class="rtt">${esc(missText(m))}</span></span>`]),
-    ...rtList.map(s => ["Stemmer ikke med sanntid",
-      `<span class="rti${sel(s.id)}" data-id="${esc(s.id)}" title="${esc(s.summary)}">${badges(s.lines, 2)}<b>${esc(s.rtFlag.short)}</b><span class="rtt">${esc(s.rtFlag.text.replace(/^[^:]+:\s*/, ""))}</span>${rlLink(s)}</span>`]),
-  ];
+  const missChip = (m, cls) => `<span class="rti${cls}${sel("miss:" + m.ref)}" data-id="miss:${esc(m.ref)}">${m.line ? badge(m.line) : ""}<span class="rtt">${esc(missText(m))}</span></span>`;
+  // Alle varsler med viktighet (tier 1 = viktigst). Sorteres viktigst først, innen samme nivå størst forsinkelse først.
+  const alerts = [
+    ...(data.missing || []).map(m => ({
+      g: m.kind === "nexttrip" ? "nexttrip" : m.level === "missing" ? "Mangler avviksmelding" : "Følg opp med operatør",
+      tier: alertTier(m), delay: m.delay || 0,
+      html: missChip(m, m.level === "missing" ? " acute" : ""),
+    })),
+    ...rtList.map(s => ({ g: "Stemmer ikke med sanntid", tier: 3, delay: 0,
+      html: `<span class="rti${sel(s.id)}" data-id="${esc(s.id)}" title="${esc(s.summary)}">${badges(s.lines, 2)}<b>${esc(s.rtFlag.short)}</b><span class="rtt">${esc(s.rtFlag.text.replace(/^[^:]+:\s*/, ""))}</span>${rlLink(s)}</span>` })),
+  ].sort((a, b) => a.tier - b.tier || b.delay - a.delay);
+  // Dempet: over DAMP_MAX varsler til sammen skjules de minst viktige. Innstilte avganger (tier 1) skjules aldri.
+  let shownAlerts = alerts;
+  if (damped && alerts.length > DAMP_MAX) {
+    const keep = Math.max(DAMP_MAX, alerts.filter(a => a.tier === 1).length);
+    shownAlerts = alerts.slice(0, keep);
+  }
+  const dampedN = alerts.length - shownAlerts.length;
+  dampLabel(dampedN);
+  const dampNote = dampedN ? `<span class="rthid"${work ? ' data-undamp title="Vis alle varsler"' : ""}>${dampedN} dempet${work ? " – vis alle" : ""}</span>` : "";
+  const ORDER = ["Mangler avviksmelding", "Følg opp med operatør", "Stemmer ikke med sanntid"];
+  const items = ORDER.flatMap(g => shownAlerts.filter(a => a.g === g).map(a => [g, a.html]));
+  const nextTrip = shownAlerts.filter(a => a.g === "nexttrip");
   const bar = document.getElementById("rtBar");
-  bar.style.display = items.length ? "" : "none";
-  const nextTrip = miss.filter(m => m.kind === "nexttrip").sort((a, b) => b.delay - a.delay);
-  document.body.classList.toggle("has-rt", items.length > 0 || nextTrip.length > 0);
+  bar.style.display = items.length || (dampNote && !nextTrip.length) ? "" : "none";
+  document.body.classList.toggle("has-rt", items.length > 0 || nextTrip.length > 0 || !!dampNote);
   // Én linje per kategori. Storskjerm viser maks ROW_MAX varsler per linje («+N til»), Arbeidsvisning alle.
   const ROW_MAX = work ? Infinity : 3;
   const groups = [];
@@ -818,18 +837,18 @@ function renderViews() {
     if (!groups.length || groups[groups.length - 1].g !== g) groups.push({g, list: []});
     groups[groups.length - 1].list.push(html);
   }
-  bar.innerHTML = groups.map(({g, list}) =>
+  // «N dempet» står sist i den nederste stripa som vises
+  bar.innerHTML = groups.map(({g, list}, i) =>
     `<div class="rtrow"><span class="rth${g === "Mangler avviksmelding" ? " acute" : ""}">⚠ ${g}</span>${list.slice(0, ROW_MAX).join("")}` +
     (list.length > ROW_MAX ? `<span class="rtmore">+${list.length - ROW_MAX} til</span>` : "") +
-    (g === "Mangler avviksmelding" && ervHidden ? `<span class="rthid">${ervHidden} underveis skjult</span>` : "") +
-    `</div>`).join("");
+    (i === groups.length - 1 && !nextTrip.length ? dampNote : "") +
+    `</div>`).join("") + (!groups.length && !nextTrip.length && dampNote ? `<div class="rtrow">${dampNote}</div>` : "");
   // Lilla boks: kjøretøy som trolig ikke rekker neste tur
   const nt = document.getElementById("ntBar");
   nt.style.display = nextTrip.length ? "" : "none";
   nt.innerHTML = nextTrip.length ? `<div class="rtrow"><span class="rth">⚠ Rekker trolig ikke neste tur</span>` +
-    nextTrip.slice(0, ROW_MAX).map(m =>
-      `<span class="rti${sel("miss:" + m.ref)}" data-id="miss:${esc(m.ref)}">${m.line ? badge(m.line) : ""}<span class="rtt">${esc(missText(m))}</span></span>`).join("") +
-    (nextTrip.length > ROW_MAX ? `<span class="rtmore">+${nextTrip.length - ROW_MAX} til</span>` : "") + `</div>` : "";
+    nextTrip.slice(0, ROW_MAX).map(a => a.html).join("") +
+    (nextTrip.length > ROW_MAX ? `<span class="rtmore">+${nextTrip.length - ROW_MAX} til</span>` : "") + dampNote + `</div>` : "";
 
   const t = x => x ? Date.parse(x) : 0;
   const byCreatedDesc = (a, b) => t(b.created) - t(a.created);
