@@ -1162,11 +1162,11 @@ function renderInfoDrawer(el) {
   el.innerHTML = `<div class="dh"><div class="dt"><h3>Om varslene i den røde stripa</h3><div class="dsub"><span class="muted">Sjekkes automatisk hvert minutt mot sanntid fra Entur</span></div></div>${close}</div>
     <div class="db info">
       ${sec("⚠ Avganger som mangler avviksmelding", [
-        "<b>Forsinket til start:</b> avgangen har ikke gått fra første stopp, planlagt avgang er passert med minst 10 min, og avgangen har <b>ikke fått ny tid</b>, eller den nye tiden er passert (2 min slingring) uten at den har kjørt.",
+        "<b>Forsinket til start:</b> avgangen har ikke gått fra første stopp, planlagt avgang er passert med minst 15 min, og avgangen har <b>ikke fått ny tid</b>, eller den nye tiden er passert (2 min slingring) uten at den har kjørt.",
         "Har avgangen fått en ny tid som ikke er passert ennå, varsles det bare når den nye tiden er <b>20 min eller mer</b> etter planen.",
         "<b>Forsinket underveis:</b> avgangen har startet og er minst 20 min forsinket ved neste stopp. Står alltid som «Mangler avviksmelding».",
         "<b>Innstilt:</b> avgangen er innstilt. Varsles fra 60 min før planlagt avgang.",
-        "<b>Ingen sanntid:</b> minst 10 min etter planlagt avgang har avgangen fortsatt ingen sanntid, på en linje som ellers sender sanntid. Bussen kjører ikke, eller er ikke logget på vognløpet. Sjekkes hvert 2. minutt.",
+        "<b>Ingen sanntid:</b> minst 15 min etter planlagt avgang har avgangen fortsatt ingen sanntid, på en linje som ellers sender sanntid. Bussen kjører ikke, eller er ikke logget på vognløpet. Sjekkes hvert 2. minutt.",
         "<b>Følg opp med operatør</b> fram til 20 min etter planlagt avgang, deretter <b>Mangler avviksmelding</b> (mørkere rødt, først i stripa). Innstilte avganger står alltid som «Mangler avviksmelding».",
         "Varselet forsvinner når avgangen starter, får sanntid, får en avviksmelding eller er ferdig etter planen.",
         "Som avviksmelding teller en melding på <b>avgangen</b> (også om den ikke har startet ennå), eller en aktiv melding på <b>hele linjen</b>.",

@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="no">
+<head>
+<meta charset="utf-8">
+<title>Utviklingslogg – Trafikkstatus og avviksmeldinger</title>
+<style>
+  @page { size: A4; }
+  * { box-sizing: border-box; }
+  body { font-family: "Segoe UI", Roboto, Arial, sans-serif; color: #1c1f26; font-size: 10pt; line-height: 1.45; margin: 0; }
+  h1 { font-size: 26pt; margin: 0 0 6px; line-height: 1.15; }
+  h2 { font-size: 16pt; margin: 0 0 8px; padding-bottom: 4px; border-bottom: 3px solid #e60000; break-after: avoid; }
+  h3 { font-size: 12pt; margin: 14px 0 4px; break-after: avoid; }
+  h4 { font-size: 10.5pt; margin: 10px 0 2px; break-after: avoid; }
+  p { margin: 0 0 7px; }
+  ul { margin: 0 0 7px; padding-left: 18px; }
+  li { margin-bottom: 2px; }
+  section { break-before: page; }
+  section.cont { break-before: auto; margin-top: 16px; }
+  figure { margin: 8px 0 12px; break-inside: avoid; }
+  figure img { width: 100%; border-radius: 5px; border: 1px solid #c9ced6; display: block; }
+  figure.half img { width: 70%; margin: 0 auto; }
+  figcaption { font-size: 8.5pt; color: #5f6773; margin-top: 3px; text-align: center; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-items: start; }
+  .cover { height: 250mm; display: flex; flex-direction: column; justify-content: center; }
+  .cover .sub { font-size: 14pt; color: #444c59; margin-bottom: 14px; }
+  .box { border-radius: 8px; padding: 9px 13px; margin: 8px 0 12px; break-inside: avoid; }
+  .box.info { background: #e8f1fd; border: 2px solid #8db8ee; }
+  .box.warn { background: #fdecea; border: 2px solid #d9776d; }
+  .box h4 { margin-top: 0; }
+  .chg { border-left: 4px solid #c9ced6; padding: 2px 0 2px 10px; margin: 8px 0 10px; break-inside: avoid; }
+  .chg .t { font-weight: 700; font-size: 10.5pt; }
+  .chg .c { float: right; font-family: Consolas, monospace; font-size: 8.5pt; color: #5f6773; }
+  .chg dl { display: grid; grid-template-columns: 92px 1fr; gap: 2px 8px; margin: 3px 0 0; }
+  .chg dt { color: #5f6773; font-weight: 600; }
+  .chg dd { margin: 0; }
+  q { quotes: "«" "»"; font-style: italic; }
+  table.data { border-collapse: collapse; width: 100%; margin: 6px 0 12px; font-size: 9pt; break-inside: avoid; }
+  table.data th, table.data td { border: 1px solid #d6dae1; padding: 4px 6px; text-align: left; vertical-align: top; }
+  table.data th { background: #eef0f3; }
+  .muted { color: #5f6773; }
+  code { font-family: Consolas, monospace; font-size: 9pt; background: #eef0f3; padding: 0 3px; border-radius: 3px; }
+  .day { background: #1c1f26; color: #fff; display: inline-block; padding: 2px 10px; border-radius: 6px; font-weight: 700; margin: 12px 0 4px; break-after: avoid; }
+</style>
+</head>
+<body>
+
+<div class="cover">
+  <h1>Trafikkstatus og avviksmeldinger</h1>
+  <div class="sub">Utviklingslogg 4.–15. desember 2026: hva som er laget, hvorfor, hva som er testet, og hvilke behov det har avdekket</div>
+  <figure><img src="bilder/v7-naa-storskjerm.jpg" alt=""><figcaption>Dashbordet 15. desember (Storskjerm).</figcaption></figure>
+  <p class="muted">Loggen bygger på samtalene under utviklingen og git-historikken. Arbeidet er laget som en prototype for å finne ut hvilke behov
+    driftsoperatørene har, før noe eventuelt bygges inn i interne systemer. Den kan derfor leses som et resultat av brukertesting.</p>
+</div>
+
+<section>
+  <h2>1. Bakgrunn og mål</h2>
+  <p>Utgangspunktet var en storskjerm for driftsoperatører som følger med på trafikken til Ruter. Den skulle vise avviksmeldinger
+    <b>slik kunden ser dem</b>, med ekte data fra Entur som oppdateres hvert minutt.</p>
+  <p>Brukeren beskrev bakgrunnen slik: <q>Jeg har en mistanke om at avviksmeldinger av og til kan stå på flere holdeplasser enn de burde,
+    og at de ikke alltid blir avsluttet når avviket er over.</q></p>
+  <p>Underveis vokste det fra en passiv skjerm til et arbeidsverktøy. Det fikk varsler om avganger som mangler avviksmelding, sjekk av meldinger
+    mot sanntid, oppfølging av meldinger som kommer inn automatisk via API, og en egen Arbeidsvisning for én person ved en PC.</p>
+  <div class="box info"><h4>Hvordan loggen kan brukes</h4>
+    <p>Hver endring står med <b>ønske</b> (og begrunnelse når den ble gitt), <b>valg</b> (også det som ble forkastet), og hva som ble <b>testet eller funnet</b>.
+      Kapittel 5–7 oppsummerer behovene, begrensningene i dataene og de åpne spørsmålene. Det er det mest nyttige for et internt system.</p></div>
+  <h3>Teknisk kort</h3>
+  <ul>
+    <li>En liten Python-server (bare standardbiblioteket) henter fra Entur: avviksmeldinger (SIRI-SX), sanntid (SIRI-ET), JourneyPlanner og linjeregisteret.</li>
+    <li>En nettside (én HTML-fil) viser dataene. Den ligger på Render (gratis) bak passord, og kan også kjøres lokalt.</li>
+    <li>Ingen kobling til RuterLogg eller andre interne systemer. RL-nummeret leses ut av saksnummeret i meldingen.</li>
+  </ul>
+
+  <section class="cont">
+  <h2>2. Utgangspunktet: skisse og inspirasjon</h2>
+  <p>Brukeren hadde fått to dashbord laget med Claude som henter data fra Entur, og laget en skisse av det ønskede dashbordet i Figma, også med Claude.</p>
+  <figure><img src="bilder/Skisse_av_hva_jeg_ønsker_å_lage.jpg" alt=""><figcaption>Skissen: fem kort med «% i rute», «Flest avviksmeldinger nå» (med antall holdeplasskjermer) og «Avvik» delt i pågående og kommende. Dataene er eksempler.</figcaption></figure>
+  </section>
+</section>
+
+<section>
+  <div class="two">
+    <figure><img src="bilder/Inspirasjon_dashboard_avviksmeldinger_fra_entur.jpg" alt=""><figcaption>Inspirasjon 1: avviksmeldinger fra Entur.</figcaption></figure>
+    <figure><img src="bilder/Inspirasjon_dashboard_oversikt_forsinkelse_fra_entur.jpg" alt=""><figcaption>Inspirasjon 2: oversikt over forsinkelser fra Entur.</figcaption></figure>
+  </div>
+  <h3>Første tilpasninger av skissen (4. des.)</h3>
+  <ul>
+    <li><b>«Holdeplasskjermer» ble til «antall berørte holdeplasser».</b> Det finnes ingen liste over skjermer, og Entur har ikke slike data.</li>
+    <li><b>Bybuss og regionbuss skilles på linjefarge</b> (rød/grønn), slik brukeren ønsket. Begge står som «localBus» hos Entur.</li>
+    <li><b>«Gulmeldinger» heter «avviksmeldinger»</b>, og navnet «Trafikkportalen», logoen og BETA-merket ble fjernet: <q>kan heller bare ha en liten overskrift over hva den viser</q>.</li>
+  </ul>
+  <div class="box warn"><p><b>Om bildene av eldre versjoner:</b> Bildene i kapittel 3 er tatt 15. desember ved å kjøre den gamle koden fra git med <i>dagens</i> data fra Entur.
+    De viser hvordan versjonen så ut, men ikke dataene fra da. Versjonene før 10. desember finnes ikke i git, og kunne ikke gjenskapes fullt ut.</p></div>
+</section>
+
+<section>
+  <h2>3. Tidslinje</h2>
+
+  <div class="day">4. desember – første versjon</div>
+  <div class="chg"><div class="t">Første dashbord fra skissen</div><dl>
+    <dt>Ønske</dt><dd>Storskjerm som ikke skal kunne klikkes på, med ekte Entur-data som oppdateres hvert minutt.</dd>
+    <dt>Valg</dt><dd>Server som henter SIRI-ET, SIRI-SX og linjeregisteret, med mørkt format i 1920×1080 og fem kort med «% i rute». Lister for flest meldinger, pågående og kommende, som blar hvert 12. sekund.</dd>
+    <dt>Testet</dt><dd>Ekte data hentet og tallene sjekket. Én busslinje mangler farge hos Entur og telles ikke med.</dd></dl></div>
+
+  <div class="chg"><div class="t">Hvor mange holdeplasser viser meldingen?</div><dl>
+    <dt>Ønske</dt><dd>Sjekke om 67 holdeplasser for «Omkjøring på linje 410» kan stemme. Tallet skal vise hvor mange holdeplasser kunden faktisk ser meldingen på.</dd>
+    <dt>Valg</dt><dd>Meldinger som bare er koblet til en linje, telles med alle holdeplassene på linjen, og teksten viser «67 av 73 stopp på linjen». Forslaget om å skrive «hele linjen» og ta slike meldinger ut av topplista ble forkastet, fordi tallet skal vise kundens perspektiv. Rødt merke kom for meldinger som har vært aktive i over 7 dager.</dd>
+    <dt>Funnet</dt><dd>Linje 410 er koblet til hele traseen med 127 plattformer, mens teksten nevner 7 stopp. Reiseplanleggeren bekrefter 67. «Kolbotn torg er flyttet» står på hele linje 83N (36 stopp). Noen meldinger har sluttid i 2028, og linje 453/455 har vært aktive siden mars. <b>Bruksstatistikk fra appen finnes ikke hos Entur.</b></dd></dl></div>
+
+  <div class="chg"><div class="t">«% i rute» regnet ut slik Ruter gjør</div><dl>
+    <dt>Ønske</dt><dd>Regne ut punktligheten per holdeplass og tidspunkt (plan mot faktisk), og merke T-bane som usikker.</dd>
+    <dt>Valg</dt><dd>Prosenten regnes per holdeplasspassering den siste timen, med avgangstid på alle stopp og ankomst på siste stopp. En passering er i rute når den er under 3 min forsinket og ikke mer enn 15 s for tidlig, slik brukeren beskrev at Ruter måler.</dd>
+    <dt>Funnet</dt><dd>Prosentene ble mye lavere med den nye metoden. Under 0,2 % av passeringene var «kjørt for tidlig», og det kan bety at Entur sjelden har egen faktisk avgangstid. Entur har bare passeringer fra omtrent den siste timen.</dd></dl></div>
+
+  <div class="day">8. desember – felt i stedet for lister, og Arbeidsvisning</div>
+  <div class="chg"><div class="t">Kortene skjult, og meldingene satt opp i felt</div><dl>
+    <dt>Ønske</dt><dd>Skjule «% i rute»-kortene (<q>tror ikke den er nødvendig å følge med på i første omgang</q>), og ikke vise meldinger dobbelt: <q>kun vise de meldingene som er aktuelle å se på</q>.</dd>
+    <dt>Valg</dt><dd>Kortene ble skjult med et flagg (<code>SHOW_CARDS</code>), og koden er beholdt. Det kom seks felt: Sist opprettet, Vises på flest holdeplasser (minst 2/3 av linjen), Vises ikke på noen holdeplasser, Ender snarest, Starter snarest og Flest saker nå. Nederst i hvert felt står totalen for dagen.</dd>
+    <dt>Testet</dt><dd>Alle 44 meldingene hadde opprettelsestid. 7 dekket minst 2/3 av linjen, og 5 ble ikke vist på noen holdeplass.</dd></dl></div>
+
+  <div class="chg"><div class="t">Storskjerm og Arbeidsvisning</div><dl>
+    <dt>Ønske</dt><dd>Storskjerm som standard, og en visning for laptop der én person kan klikke på hvert avvik og bla med piler.</dd>
+    <dt>Valg</dt><dd>En bryter og egen adresse <code>#arbeidsvisning</code>. Navnet kom fra brukeren. Hvert felt har ▲▼, og et detaljpanel viser all informasjon om meldingen.</dd>
+    <dt>Funnet</dt><dd>Entur sender ikke «sist endret» på meldingene.</dd></dl></div>
+</section>
+
+<section>
+  <div class="day">9. desember – detaljpanel, kart og sanntidssjekk</div>
+  <div class="chg"><div class="t">Mer informasjon og et lite kart</div><dl>
+    <dt>Ønske</dt><dd>Se hvilke holdeplasser meldingen står på og all tilgjengelig informasjon, og et lite kart som viser <q>hvor stort område det gjelder</q>. Senere kom zoom, flytting i kartet og et panel som kan dras bredere.</dd>
+    <dt>Valg</dt><dd>Meldinger om én avgang slås opp i JourneyPlanner for å få linje og stoppemønster. Kartet bruker Kartverkets grå kartruter uten noe kartbibliotek, så det laster raskt. Innholdet ligger i bokser i kolonner.</dd>
+    <dt>Funnet</dt><dd>Kartet var svart, og deretter ble bare én kvadrant lastet. Begge feilene ble funnet og rettet i nettleseren. Zoomknappene lå under kartet og kunne ikke klikkes.</dd></dl></div>
+
+  <div class="chg"><div class="t">Like meldinger slått sammen (Fløysbonn)</div><dl>
+    <dt>Ønske</dt><dd>Fire like meldinger om Fløysbonn holdeplass skulle sjekkes, slås sammen, og splittes i panelet der de er ulike, også med den norske teksten.</dd>
+    <dt>Valg</dt><dd>Meldinger med samme saksnummer (uten siste ledd) og lik tekst vises som én sak med alle linjemerkene. Boksen «Meldingene i saken» viser det som er ulikt.</dd>
+    <dt>Funnet</dt><dd>Én Ruter-sak sendes som én melding per linje. 40 meldinger ble til 25 saker. <b>Den engelske teksten på én linje var feil innlimt</b>, noe som først ble synlig da meldingene ble sammenlignet.</dd></dl></div>
+
+  <div class="chg"><div class="t">Avviksmeldinger sjekket mot sanntid</div><dl>
+    <dt>Ønske</dt><dd>Varsel når en forsinkelsesmelding ikke stemmer eller er kjørt inn. Eksempel: linje 110 «ca. 22 min forsinket», som kanskje ikke blir så forsinket.</dd>
+    <dt>Valg</dt><dd>Forsinkelsen leses ut av teksten og sammenlignes med sanntid. Det gir varslene kjørt inn, stemmer ikke, ferdig kjørt og kansellert. Et eget felt ble forkastet. Brukeren ville heller ha én avlang rød stripe, <q>så den ikke adder så veldig mye plass</q>.</dd>
+    <dt>Funnet</dt><dd>Tre varsler gjaldt turer som ikke hadde startet: <q>Hvordan kan du da vite at den er i rute?</q> Før start er sanntiden bare rutetiden. Rettelsen er at det bare sammenlignes når minst ett stopp er passert.</dd></dl></div>
+
+  <div class="chg"><div class="t">Sanntid i stoppemønsteret, «I rute» tilbake, og T-bane som usikker</div><dl>
+    <dt>Ønske</dt><dd>Se passerte stopp med tid mot plan, og hvor bussen er nå. «I rute» skulle tilbake, og T-bane og båt skulle se tydelig usikre ut.</dd>
+    <dt>Valg</dt><dd>Hvert stopp viser plan, sanntid og avvik i farge, med en «Her nå»-linje og en <b>beregnet</b> bussposisjon på kartet (ikke GPS). «I rute» står i stedet for «Flest saker nå» (<code>SIXTH_PANEL</code>). T-bane og båt vises stiplet og svakere.</dd>
+    <dt>Funnet</dt><dd>En gjennomgang av T-bane-dataene viste at 16–17 % av passeringene har nøyaktig 0 s avvik (under 0,1 % for bybuss), og 21 % har samme avvik som stoppet før. Tidene ser ut til å være satt lik planen eller kopiert videre, ikke målt.</dd></dl></div>
+
+  <div class="chg"><div class="t">Turene bak «I rute», og musepekeren</div><dl>
+    <dt>Ønske</dt><dd>Klikke på en driftsart og se de faktiske turene. Musepekeren skal vises på Storskjerm, så folk kan komme seg til Arbeidsvisning.</dd>
+    <dt>Valg</dt><dd>Panelet viser fordelingen av avvik, datakvalitet, de dårligste linjene og turene, og stopp-for-stopp per tur. Pekeren skjules etter 3 s uten bevegelse.</dd></dl></div>
+</section>
+
+<section>
+  <div class="day">10. desember – på nett, og Connect Bus</div>
+  <div class="chg"><span class="c">9693fdb · 42e9506</span><div class="t">Holdeplasser med samme navn, og publisering</div><dl>
+    <dt>Funnet</dt><dd>På linje 365 lå Knatten i Lørenskog i stedet for på Haldenveien. Det finnes to holdeplasser med samme navn. Nå brukes holdeplassens ID.</dd>
+    <dt>Ønske</dt><dd>En gratis nettside med passord som andre kan åpne, med bare passord og uten brukernavn.</dd>
+    <dt>Valg</dt><dd>Tre alternativer ble lagt fram, og Render ble valgt. Det ble en egen innloggingsside med bare passordfelt, uten 30-dagersgrense.</dd></dl></div>
+  <figure><img src="bilder/v1-forste-versjon-paa-nett-storskjerm.jpg" alt=""><figcaption>Versjon 10. des. (9693fdb): seks felt, med «I rute» nede til høyre.</figcaption></figure>
+
+  <div class="chg"><span class="c">39e945f</span><div class="t">Connect Bus: meldinger som kommer inn automatisk</div><dl>
+    <dt>Ønske</dt><dd>Connect Bus kan melde avvik direkte via API, og da opprettes meldingene automatisk: <q>så får ikke vi nødvendigvis beskjed om at noe nytt har kommet inn</q>. Meldingene skal markeres. På Storskjerm skal de lyse gult en kort stund, og i Arbeidsvisning til de er klikket på, med en dagsteller nederst.</dd>
+    <dt>Valg</dt><dd>Linjene står i <code>connect_bus_lines.txt</code>. Meldingene lyser gult i 2 min på Storskjerm, og i Arbeidsvisning til de er klikket på («sett» lagres per nettleser). Felles «sett»-status ble forkastet, fordi det krever database.</dd>
+    <dt>Funnet</dt><dd><b>Entur viser ikke hvordan en melding ble laget.</b> Alle har samme kilde og avsender. Noen saksnumre har formen <code>SM-…</code> i stedet for et RL-nummer.</dd></dl></div>
+</section>
+
+<section>
+  <div class="day">11. desember – avganger uten avviksmelding, og ny oppstilling</div>
+  <div class="chg"><span class="c">39e945f</span><div class="t">Varsel for avganger som mangler avviksmelding</div><dl>
+    <dt>Ønske</dt><dd>Rødt varsel når en avgang er over 10 min forsinket til start uten melding: «Følg opp med operatør» fram til 20 min, og deretter «Mangler avviksmelding». Fange «sanntidsfeil ute av drift», altså en buss som ikke er koblet til riktig vognløp, og innstilte avganger uten melding.</dd>
+    <dt>Valg</dt><dd>Varsler for forsinket til start, innstilt (fra 60 min før) og ingen sanntid (10 min etter planlagt avgang, bare på linjer som ellers sender sanntid). En melding teller når den gjelder avgangen eller hele linjen.</dd>
+    <dt>Funnet</dt><dd>Det kom et ekte varsel på linje 120 (12 min forsinket til start). <b>Entur har ingen kjøretøyposisjoner for Ruter</b> (SIRI-VM er tom), så en buss på feil vognløp kan ikke ses direkte. Det eneste tegnet er at sanntid mangler.</dd></dl></div>
+  <figure><img src="bilder/v2-varsler-og-connect-bus-storskjerm.jpg" alt=""><figcaption>11. des. (39e945f): den røde stripa med varsler øverst.</figcaption></figure>
+
+  <div class="chg"><span class="c">26f7bce</span><div class="t">RuterLogg-nummer og ny oppstilling</div><dl>
+    <dt>Ønske</dt><dd>Vise RL-nummeret på raden. Skjule «Vises på flest» og «Vises ikke på noen» (med flagg), og la de tre øverste feltene være Sist opprettet, Ender snarest og Starter snarest, med «I rute» under. Varslene skal være større.</dd>
+    <dt>Valg</dt><dd>RL-nummeret ble en lenke til saken i RuterLogg, i stedet for en kopiknapp. <code>SHOW_WIDE_NONE = false</code>. Feltene viser så mange meldinger som får plass.</dd></dl></div>
+  <figure><img src="bilder/v3-ny-oppstilling-og-rl-storskjerm.jpg" alt=""><figcaption>11. des. (26f7bce): tre felt øverst, «I rute» over hele bredden, og RL-nummer på hver rad.</figcaption></figure>
+</section>
+
+<section>
+  <div class="day">14. desember – strengere regler, neste tur, og API-hypotesen</div>
+  <div class="chg"><span class="c">b2dda59 · af6fcd5 · bb0ad4e</span><div class="t">Om varslene, strengere regler, og én linje per kategori</div><dl>
+    <dt>Ønske</dt><dd>En infoknapp om hva varslene fanger opp og ikke. Ingen varsel når bussen har fått en ny tid under 20 min etter planen. Varsel også når en tur er meldt innstilt, men kjører. Forklare usikkerheten for T-bane og båt med brukerens ord: <q>vi vet ikke faktisk hvilken t-bane som kjører, så vi matcher det … opp mot en plan</q>. Hver kategori på sin egen linje.</dd>
+    <dt>Valg</dt><dd>«ⓘ Om varslene» øverst (den lille i stripa ble fjernet). Varsel ved ingen ny tid, når den nye tiden er passert, eller når den er 20 min eller mer etter planen. Nytt varsel «kjører likevel». RL-lenke på sanntidsvarslene.</dd>
+    <dt>Funnet</dt><dd>Ekte tilfeller av ny tid: linje 2172 (41 min), og linje 480, der den nye tiden passerte. «Kjører likevel» ble bare testet med oppdiktede data.</dd></dl></div>
+
+  <div class="chg"><span class="c">31d1203</span><div class="t">«Rekker trolig ikke neste tur»</div><dl>
+    <dt>Ønske</dt><dd>Varsel når en buss blir så forsinket at den ikke rekker neste tur, i en egen, liten boks.</dd>
+    <dt>Valg</dt><dd>Bruker kjøretøyet som står på neste tur når bussen er logget på, og viser varselet i en lilla boks. Grensen ble prøvd med 2, 5 og 10 min, og <b>20 min</b> ble valgt. Panelet viser nåværende og neste tur på samme kart.</dd>
+    <dt>Funnet</dt><dd><b>Ruter legger ikke ut planlagte vognløp til Entur</b> (BlockRef mangler, og <code>aimedVehicleId</code> er tom). Kjøretøyet finnes bare ca. 30 min fram. Med 2 min margin kom det 42 varsler, de fleste vanlig vending, og det var for mye støy. En kommende melding på avgangen ble ikke regnet som melding, og det er rettet. Entur svarte «429 – for mange forespørsler» da det ble hentet for ofte.</dd></dl></div>
+
+  <div class="chg"><span class="c">31d1203 · c85cdaa</span><div class="t">API-hypotesen</div><dl>
+    <dt>Ønske</dt><dd>Sjekke om en melding på en Connect Bus-linje uten RuterLogg-ID betyr at den kom inn via API.</dd>
+    <dt>Valg</dt><dd>Bare slike meldinger får merket «API» og telles. Lista har nå alle 84 Connect Bus-linjer.</dd>
+    <dt>Funnet</dt><dd>63 av 65 meldinger hadde RL-nummer. De 2 som manglet, var begge Connect Bus og gjaldt én avgang. 11 Connect Bus-meldinger hadde RL-nummer og var altså manuelle. <b>Grunnlaget er lite</b>, så hypotesen bør bekreftes internt.</dd></dl></div>
+  <figure><img src="bilder/v4-neste-tur-og-api-storskjerm.jpg" alt=""><figcaption>14. des. (31d1203): den lilla boksen «Rekker trolig ikke neste tur» og API-merket.</figcaption></figure>
+</section>
+
+<section>
+  <div class="day">15. desember – tidsgrense, tema, tilbakemelding, veileder</div>
+  <div class="chg"><span class="c">db71d53 · 81bb543 · e34d894 · a976734</span><div class="t">Forsinket underveis, og 12-timersgrense</div><dl>
+    <dt>Ønske</dt><dd>Varsel når en tur blir minst 20 min forsinket underveis uten melding. Meldinger som slutter eller starter om mer enn 12 timer, skal ikke vises: <q>da er det ikke så mye man trenger å gjøre med de operasjonelt</q>.</dd>
+    <dt>Valg</dt><dd>Grensen gjelder alle tre feltene. Sist opprettet viser meldinger opprettet de siste 12 timene, uansett når de starter eller slutter. «Ender» heter nå «Avsluttes». Storskjerm har alltid 12 t, mens Arbeidsvisning har en nedtrekksliste med 6/12/24/48 t eller ingen grense. Totalene nederst teller til midnatt, og tallene øverst følger grensen.</dd>
+    <dt>Funnet</dt><dd>Det ble advart om at nesten alle pågående meldinger faller utenfor 12 timer: «1 pågående» av 20. Det ble godtatt. «Avsluttes i dag» telte bare det som lå innenfor grensen, og det ble rettet.</dd></dl></div>
+  <figure><img src="bilder/v5-tolv-timer-og-underveis-storskjerm.jpg" alt=""><figcaption>15. des. formiddag (db71d53): «(neste 12 timer)» i titlene. Varsel om forsinkelse underveis kom samtidig, men fantes ikke i dataene da bildet ble tatt.</figcaption></figure>
+</section>
+
+<section>
+  <div class="chg"><span class="c">cdcca8b · 6317273</span><div class="t">Lyst tema og tilbakemelding</div><dl>
+    <dt>Ønske</dt><dd>Lyst og mørkt tema i Arbeidsvisning, med mørkt fast på Storskjerm, og mer kontrast. En tilbakemeldingsknapp, gjerne med skjermbilde, som man kan velge bort for spørsmål og forslag.</dd>
+    <dt>Valg</dt><dd>Knappen gir en ferdig utfylt e-post med tidspunkt og åpen melding, med en kollega på kopi, og en lenke til Teams. En e-postlenke kan ikke legge ved filer, så skjermbildet tas med fanedeling og limes inn. Et bibliotek som tegner siden på nytt ble forkastet, og et skjema som sender e-post fra serveren ble utsatt.</dd>
+    <dt>Testet</dt><dd>Begge temaene ble testet. Selve skjermbildet og knappene for e-post og Teams er ikke testet.</dd></dl></div>
+  <figure><img src="bilder/v6-lyst-tema-og-tilbakemelding-arbeidsvisning.jpg" alt=""><figcaption>Arbeidsvisning (cdcca8b) med detaljpanel, tidsgrense, tema og tilbakemelding øverst.</figcaption></figure>
+
+  <div class="chg"><span class="c">9b212f3</span><div class="t">Brukerveileder</div><dl>
+    <dt>Ønske</dt><dd>En veileder med mange bilder for driftsoperatører, som tydelig sier at dataene er åpne Entur-data og ikke kommer fra RuterLogg, og at man må sjekke internt. Gjerne video.</dd>
+    <dt>Valg</dt><dd>PDF og video laget automatisk med demodata (ekte linjer og stopp, oppdiktede tider og RL-numre), så de kan lages på nytt når dashbordet endres.</dd></dl></div>
+
+  <div class="chg"><span class="c">135a682</span><div class="t">API-telleren som dagstotal</div><dl>
+    <dt>Ønske</dt><dd>Telleren skal telle fra midnatt til midnatt, så man ved dagens slutt vet hvor mange som har kommet inn.</dd>
+    <dt>Valg</dt><dd>Serveren husker API-meldingene i en fil.</dd>
+    <dt>Funnet</dt><dd>Telleren gikk ned i løpet av dagen, fordi <b>Entur slutter å sende avsluttede meldinger</b>. På Render nullstilles den ved omstart, fordi gratisnivået ikke har fast lagring.</dd></dl></div>
+
+  <div class="chg"><span class="c">06c145b</span><div class="t">Forventet tid som er passert</div><dl>
+    <dt>Ønske</dt><dd>Linje 42 fra Voksen skog viste «+4 min» i stoppemønsteret, mens varselet sa at den var 17 min forsinket. <q>når det står +4 min så virker det jo som den er nesten i rute</q>.</dd>
+    <dt>Valg</dt><dd>Er forventet tid passert uten at bussen har vært på stoppet, strekes tiden over, og avviket vises som «≥ +17 min».</dd>
+    <dt>Funnet</dt><dd><b>Sanntiden fra Entur kan henge etter</b> når en buss ikke har startet. Testet med ekte avganger på linje 3 og 5.</dd></dl></div>
+  <figure><img src="bilder/v7-naa-arbeidsvisning.jpg" alt=""><figcaption>Arbeidsvisning 15. des. (06c145b), med et varsel åpnet.</figcaption></figure>
+</section>
+
+<section>
+  <h2>4. Hvordan det er testet</h2>
+  <ul>
+    <li><b>Ekte data hele veien:</b> alle endringer er kjørt mot Enturs åpne data og sjekket mot konkrete avganger og meldinger, for eksempel linje 410, 365, 120, 2172 og 42.</li>
+    <li><b>Sjekk mot andre kilder:</b> tall og plassering er sammenlignet med reiseplanleggeren og JourneyPlanner (for eksempel 67 holdeplasser og Knatten).</li>
+    <li><b>Nettleser:</b> visningene er testet i Chrome, med skjermbilder underveis. Feil med kart, oppsett og tekst som fløt ut, ble funnet slik.</li>
+    <li><b>Oppdiktede data</b> der ekte tilfeller manglet: «kjører likevel», ingen sanntid og innstilt. Brukerveilederen bruker demodata.</li>
+    <li><b>Brukerens egne observasjoner</b> har vært den viktigste testen, for eksempel duplikater, feil plassering, falske varsler og misvisende «+4 min».</li>
+    <li><b>Ikke testet:</b> skjermbildet i tilbakemeldingen, knappene for e-post og Teams, og bruk over tid med flere brukere.</li>
+  </ul>
+
+  <section class="cont">
+  <h2>5. Behov som er avdekket</h2>
+  <table class="data">
+    <tr><th style="width:34%">Behov</th><th>Hvorfor / grunnlag</th></tr>
+    <tr><td>Se avvik slik kunden ser dem</td><td>Meldinger kan stå på langt flere holdeplasser enn teksten tilsier (linje 410: 7 nevnt, vist på 67).</td></tr>
+    <tr><td>Fange glemte og langvarige meldinger</td><td>Meldinger aktive siden mars og sluttider i 2028. De blir ikke alltid avsluttet.</td></tr>
+    <tr><td>Bare se det som er operativt relevant nå</td><td>12-timersgrensen. Langvarige meldinger krever ingen handling nå.</td></tr>
+    <tr><td>Oppdage avganger som mangler avviksmelding</td><td>Forsinket til start, underveis, innstilt og uten sanntid, med to nivåer: følg opp med operatør, og mangler melding.</td></tr>
+    <tr><td>Oppdage meldinger som ikke lenger stemmer</td><td>Kjørt inn, feil forsinkelse, ferdig kjørt, og innstilt som likevel kjører.</td></tr>
+    <tr><td>Varsel før neste tur blir forsinket</td><td>«Rekker trolig ikke neste tur». Grensen 20 min for å unngå støy.</td></tr>
+    <tr><td>Følge med på automatisk opprettede meldinger</td><td>API-meldinger fra operatør kommer inn uten at noen får beskjed. Trenger markering og dagstotal.</td></tr>
+    <tr><td>Gå rett fra varsel til sak</td><td>RL-lenke på raden og i stripa.</td></tr>
+    <tr><td>To bruksmåter</td><td>En passiv storskjerm for rommet, og en Arbeidsvisning for én person som undersøker.</td></tr>
+    <tr><td>Se hvor og hvordan en avgang går</td><td>Kart, holdeplasser og stoppemønster med plan, sanntid og avvik, og tydelig når sanntiden henger etter.</td></tr>
+    <tr><td>Se hva som ligger bak punktligheten</td><td>Turer, linjer og datakvalitet per driftsart.</td></tr>
+    <tr><td>Ærlighet om datakvalitet</td><td>T-bane og båt merket usikre, og en forklaring av hva som ikke fanges opp.</td></tr>
+    <tr><td>Se kvalitetsfeil i meldingene</td><td>Feil engelsk tekst ble synlig da like meldinger ble sammenlignet.</td></tr>
+    <tr><td>Enkel tilbakemelding</td><td>Med valgfritt skjermbilde.</td></tr>
+  </table>
+  </section>
+</section>
+
+<section>
+  <h2>6. Begrensninger i dataene (viktig for et internt system)</h2>
+  <table class="data">
+    <tr><th style="width:34%">Mangler eller er usikkert</th><th>Konsekvens</th></tr>
+    <tr><td>Ingen kjøretøyposisjoner (SIRI-VM tom for Ruter)</td><td>Bussposisjonen er beregnet. Feil vognløp kan ikke ses direkte.</td></tr>
+    <tr><td>Ingen planlagte vognløp (BlockRef, aimedVehicleId)</td><td>«Neste tur» virker bare når bussen er logget på, og bare ca. 30 min fram.</td></tr>
+    <tr><td>T-bane og båt kobles til ruteplanen ved gjetting</td><td>Usikre tall. Mange tider ser ut til å være satt lik planen eller kopiert videre.</td></tr>
+    <tr><td>Ingen informasjon om hvordan en melding ble laget</td><td>API-merket bygger på at RL-nummer mangler, og grunnlaget er lite.</td></tr>
+    <tr><td>Avsluttede meldinger forsvinner fra Entur</td><td>Dagstall må lagres selv.</td></tr>
+    <tr><td>Ingen «sist endret» og ingen bruksstatistikk</td><td>Kan ikke se når en melding ble endret, eller hvor mange kunder som har sett den.</td></tr>
+    <tr><td>Ingen kobling til RuterLogg</td><td>Kan ikke se om det finnes en sak for avganger uten melding.</td></tr>
+    <tr><td>Bare meldinger om én bestemt avgang kan sjekkes mot sanntid</td><td>Meldinger på linje eller holdeplass sjekkes ikke.</td></tr>
+    <tr><td>Bybuss og regionbuss står likt («localBus»)</td><td>Skilles på linjefarge.</td></tr>
+    <tr><td>Entur begrenser antall kall (HTTP 429)</td><td>Et internt system bør hente data ett sted og dele dem.</td></tr>
+    <tr><td>Gratis drift (Render)</td><td>Sover uten besøk og har ingen fast lagring. Det bør avklares hvor tjenesten skal ligge.</td></tr>
+  </table>
+
+  <section class="cont">
+  <h2>7. Forkastet eller skjult</h2>
+  <ul>
+    <li><b>«% i rute»-kortene</b> (<code>SHOW_CARDS</code>), <b>«Vises på flest / ingen holdeplasser»</b> (<code>SHOW_WIDE_NONE</code>) og <b>«Flest saker nå»</b> (<code>SIXTH_PANEL</code>): skjult med flagg, og koden er beholdt.</li>
+    <li><b>«Hele linjen» i stedet for antall holdeplasser</b>: forkastet, fordi tallet skal vise det kunden ser.</li>
+    <li><b>Eget felt for sanntidsvarsler</b>: byttet ut med den røde stripa. <b>ⓘ i stripa</b>: fjernet.</li>
+    <li><b>Kopiknapp for RL</b>: byttet ut med lenke. <b>Brukernavn og 30-dagers innlogging</b>: byttet ut med bare passord.</li>
+    <li><b>Felles «sett»-status</b>: forkastet, fordi det krever database.</li>
+    <li><b>Merking av alle Connect Bus-meldinger</b>: byttet ut med bare API-meldinger, og navnet ble forkortet til «API».</li>
+    <li><b>2, 5 og 10 min grense for neste tur</b>: for mye støy, og 20 min ble valgt.</li>
+    <li><b>Bibliotek som tegner skjermbilde</b>, og <b>skjema som sender e-post fra serveren</b>: forkastet eller utsatt. Slack var ikke ønsket.</li>
+  </ul>
+
+  <h2 style="margin-top:16px">8. Åpne spørsmål og mulige neste steg</h2>
+  <ul>
+    <li><b>API-hypotesen</b> (meldinger uten RL-nummer = API) bør bekreftes internt.</li>
+    <li><b>Grensene</b> er satt for å prøve ut: 10/20 min, 60 min før innstilt, 20 min for neste tur, 12 t og 7 dager. De bør evalueres i bruk.</li>
+    <li><b>«I rute»</b>: Stemmer nivået og «kjørt for tidlig» med Ruters interne tall?</li>
+    <li><b>Avganger som startet mer enn 10 min for sent</b> varsles ikke. «Minst X min» kan også regnes videre framover i stoppemønsteret.</li>
+    <li><b>Kobling til RuterLogg</b> (om det finnes et API) kan vise om det finnes en sak for avganger uten melding.</li>
+    <li><b>Kjøretøyposisjoner og planlagte vognløp</b> hos Ruter internt vil gjøre «feil vognløp» og «neste tur» mye bedre.</li>
+    <li><b>Lagring og drift</b>: database for sikker dagstelling og felles «sett», og en avklaring av intern plattform i stedet for en ekstern gratistjeneste.</li>
+    <li><b>Ikke testet ennå</b>: skjermbildet i tilbakemeldingen, og bruk over tid med flere operatører.</li>
+  </ul>
+  </section>
+</section>
+
+</body>
+</html>

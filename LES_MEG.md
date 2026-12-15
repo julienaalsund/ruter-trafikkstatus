@@ -148,7 +148,7 @@ Grensene endres øverst i `server.py` (`RT_CAUGHT_UP_MIN`, `RT_MISMATCH_MIN`, `R
 
 ## Avganger som mangler avviksmelding
 Den røde stripa varsler også om avganger som trolig burde hatt en avviksmelding, men ikke har det:
-- **Forsinket til start**: avgangen har ikke gått fra første stopp, planlagt avgang er passert med minst 10 min, og
+- **Forsinket til start**: avgangen har ikke gått fra første stopp, planlagt avgang er passert med minst 15 min, og
   - avgangen har **ikke fått ny tid** (forventet avgang fra første stopp er lik planen), eller
   - den **nye tiden er passert** (med 2 min slingring) uten at avgangen har kjørt.
   Har avgangen fått en ny tid som ikke er passert ennå, varsles det bare når den nye tiden er **20 min eller mer** etter planen
@@ -156,7 +156,7 @@ Den røde stripa varsler også om avganger som trolig burde hatt en avviksmeldin
 - **Forsinket underveis**: avgangen har startet og er minst 20 min forsinket ved neste stopp (`MISS_ENROUTE_MIN`).
   Står alltid som «Mangler avviksmelding». I detaljpanelet vises kart med beregnet bussposisjon og stoppemønster med sanntid.
 - **Innstilt**: avgangen er innstilt (varsles fra 60 min før planlagt avgang).
-- **Ingen sanntid**: planlagt avgang er passert med 10 min, men avgangen har ingen sanntid i JourneyPlanner. Enten kjører ikke bussen,
+- **Ingen sanntid**: planlagt avgang er passert med 15 min, men avgangen har ingen sanntid i JourneyPlanner. Enten kjører ikke bussen,
   eller så er den ikke logget på vognløpet («sanntidsfeil ute av drift»). Sjekkes hvert 2. minutt for startholdeplassene til
   avganger som har sendt sanntid, og bare for linjer som har sendt sanntid, så linjer uten sanntid ikke gir falske varsler.
   Ruter sender ingen kjøretøyposisjoner til Entur, så en buss som kjører på feil vognløp kan ikke ses direkte.
@@ -226,6 +226,12 @@ Siden oppdateres fortsatt hvert 30. sekund, og den åpne meldingen og sidene du 
 - Demodataene (`veileder/demo/data`) lages av `veileder/demo/lag_demodata.py` fra et øyeblikksbilde av Enturs data (`veileder/demo/grunnlag`).
   RL-numrene er oppdiktet, og varslene er lagt til så alle typene vises. Klokka i demoen står fast på 15. des. 2026 kl. 13:15.
 - Skjermbildene havner i `veileder/bilder/` og kommer ikke med i git (`*.png` i `.gitignore`), men de ligger inne i PDF-en.
+
+## Utviklingslogg (`utvikling/`)
+- `Utviklingslogg.pdf`: hva som er laget 4.–15. des., hvorfor, hva som er testet, og hvilke behov og begrensninger det har avdekket.
+  Ment som underlag (brukertesting av behov) hvis dette skal inn i interne systemer. Teksten står i `utvikling/utviklingslogg.html`.
+- `python utvikling/lag_utviklingslogg.py` tar bilder av eldre versjoner fra git (én om gangen, med dagens Entur-data) og lager PDF-en.
+  `python utvikling/lag_utviklingslogg.py pdf` lager bare PDF-en på nytt. Bildene i `utvikling/bilder/` er ikke med i git.
 
 ## Innstillinger (øverst i scriptet i `index.html`)
 - `SHOW_CARDS = false`: de store boksene med «% i rute» øverst er skjult. Sett til `true` for å vise dem igjen (da vises 3 meldinger per felt).

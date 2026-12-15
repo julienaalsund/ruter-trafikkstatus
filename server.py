@@ -53,7 +53,7 @@ RT_MISMATCH_MIN = 5       # "stemmer ikke": avvik på minst 5 min ...
 RT_MISMATCH_SHARE = 0.4   # ... og minst 40 % av forsinkelsen meldingen oppgir
 
 # Avganger som mangler avviksmelding
-MISS_FOLLOWUP_MIN = 10    # forsinket til start minst så mye: "Følg opp med operatør"
+MISS_FOLLOWUP_MIN = 15    # forsinket til start minst så mye: "Følg opp med operatør"
 MISS_ACUTE_MIN = 20       # så lenge etter planlagt avgang uten melding: "Mangler avviksmelding"
 NORT_CHECK_SECONDS = 120  # hvor ofte avganger uten sanntid sjekkes i JourneyPlanner
 CANCEL_AHEAD_MIN = 60     # innstilte avganger varsles fra så lenge før planlagt avgang
