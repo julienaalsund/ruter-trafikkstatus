@@ -354,8 +354,8 @@
     <section class="rtbar ntbar" id="ntBar" style="display:none"></section>
     <section class="grid">
       <div class="panel" style="--accent:var(--purple)"><h2>Sist opprettet <span class="hint">nyeste først</span><span class="nav" id="nvNew"></span></h2><div class="list" id="vNew"></div><div class="total" id="tNew"></div></div>
-      <div class="panel" style="--accent:var(--orange)"><h2>Ender snarest <span class="hint">pågående</span><span class="nav" id="nvEnd"></span></h2><div class="list" id="vEnd"></div><div class="total" id="tEnd"></div></div>
-      <div class="panel" style="--accent:var(--blue)"><h2>Starter snarest <span class="hint">kommende</span><span class="nav" id="nvStart"></span></h2><div class="list" id="vStart"></div><div class="total" id="tStart"></div></div>
+      <div class="panel" style="--accent:var(--orange)"><h2><span id="endTitle">Ender snarest</span> <span class="hint">pågående</span><span class="nav" id="nvEnd"></span></h2><div class="list" id="vEnd"></div><div class="total" id="tEnd"></div></div>
+      <div class="panel" style="--accent:var(--blue)"><h2><span id="startTitle">Starter snarest</span> <span class="hint">kommende</span><span class="nav" id="nvStart"></span></h2><div class="list" id="vStart"></div><div class="total" id="tStart"></div></div>
       <!-- Skjules med SHOW_WIDE_NONE = false -->
       <div class="panel" id="pWide" style="--accent:var(--yellow)"><h2>Vises på flest holdeplasser <span class="hint" id="wideHint"></span><span class="nav" id="nvWide"></span></h2><div class="list" id="vWide"></div><div class="total" id="tWide"></div></div>
       <div class="panel" id="pNone" style="--accent:var(--red)"><h2>Vises ikke på noen holdeplasser <span class="nav" id="nvNone"></span></h2><div class="list" id="vNone"></div><div class="total" id="tNone"></div></div>
@@ -384,6 +384,7 @@ const CB_GLOW_MS = 2 * 60 * 1000; // Storskjerm: nye Connect Bus-meldinger via A
 const ROWS = SHOW_CARDS ? 3 : 5; // antall meldinger per felt (færre når boksene vises)
 const WIDE_SHARE = 2 / 3;     // "Vises på flest holdeplasser": minst denne andelen av linjens stopp
 const OLD_DAYS = 7;           // pågående meldinger eldre enn dette får rød merkelapp
+const HORIZON_HOURS = 12;     // «Ender snarest» / «Starter snarest»: bare meldinger som slutter / starter innen så mange timer (0 = alle)
 
 const TZ = "Europe/Oslo";
 const WORK_HASH = "#arbeidsvisning";
@@ -754,20 +755,25 @@ function renderViews() {
     "Alle meldinger vises på minst én holdeplass.");
 
   // Ender snarest
-  const ending = active.filter(s => s.end).sort((a, b) => t(a.end) - t(b.end));
+  // Grense: bare det som slutter / starter innen HORIZON_HOURS (langvarige og fjerne meldinger er ikke operative nå)
+  const horizon = HORIZON_HOURS > 0 ? now.getTime() + HORIZON_HOURS * 3600000 : Infinity;
+  const hz = HORIZON_HOURS > 0 ? ` (neste ${HORIZON_HOURS} timer)` : "";
+  document.getElementById("endTitle").textContent = "Ender snarest" + hz;
+  document.getElementById("startTitle").textContent = "Starter snarest" + hz;
+  const ending = active.filter(s => s.end && t(s.end) <= horizon).sort((a, b) => t(a.end) - t(b.end));
   fill("vEnd", ending, (s, now) => {
     const st = toDate(s.start), en = toDate(s.end);
     const bar = st ? `<span class="pb"><div style="width:${Math.round(100 * Math.max(0, Math.min(1, (en - now) / (en - st))))}%"></div></span>` : "";
     return `<span>${periodText(st, en, now)}</span>${bar}<span class="hi right">${duration(en - now)} igjen</span>`;
-  }, "Ingen pågående meldinger med sluttid.");
+  }, HORIZON_HOURS > 0 ? `Ingen pågående meldinger slutter de neste ${HORIZON_HOURS} timene.` : "Ingen pågående meldinger med sluttid.");
   total("tEnd", "Ender i dag:", ending.filter(s => dayKey(new Date(s.end)) === today).length);
 
   // Starter snarest
-  const starting = [...upcoming].sort((a, b) => t(a.start) - t(b.start));
+  const starting = upcoming.filter(s => s.start && t(s.start) <= horizon).sort((a, b) => t(a.start) - t(b.start));
   fill("vStart", starting, (s, now) => {
     const st = toDate(s.start), en = toDate(s.end);
     return `<span>${periodText(st, en, now)}</span><span class="hi right">om ${duration(st - now)}</span>`;
-  }, "Ingen kommende meldinger.");
+  }, HORIZON_HOURS > 0 ? `Ingen meldinger starter de neste ${HORIZON_HOURS} timene.` : "Ingen kommende meldinger.");
   total("tStart", "Totalt", starting.length);
 
   // Teller nederst: Connect Bus-meldinger via API opprettet i dag (også avsluttede, så lenge Entur har dem)
@@ -1034,6 +1040,7 @@ function memberField(f, m, now) {
 function missText(m) {
   const dep = `kl. ${hm(new Date(m.dep))} fra ${m.from || "?"}`;
   if (m.kind === "cancelled") return `${dep} · innstilt`;
+  if (m.kind === "enroute") return `${dep} · +${Math.round(m.delay)} min underveis${m.nextStop ? ` (neste: ${m.nextStop})` : ""}`;
   if (m.kind === "nexttrip") {
     const pe = m.prev?.expectedEnd ? hm(new Date(m.prev.expectedEnd)) : "?";
     return m.delay > 0 ? `${dep} · forrige tur fram ${pe} (+${Math.round(m.delay)} min)` : `${dep} · forrige tur fram ${pe} (bare ${Math.round(-m.delay)} min før)`;
@@ -1054,6 +1061,7 @@ function renderInfoDrawer(el) {
       ${sec("⚠ Avganger som mangler avviksmelding", [
         "<b>Forsinket til start:</b> avgangen har ikke gått fra første stopp, planlagt avgang er passert med minst 10 min, og avgangen har <b>ikke fått ny tid</b>, eller den nye tiden er passert (2 min slingring) uten at den har kjørt.",
         "Har avgangen fått en ny tid som ikke er passert ennå, varsles det bare når den nye tiden er <b>20 min eller mer</b> etter planen.",
+        "<b>Forsinket underveis:</b> avgangen har startet og er minst 20 min forsinket ved neste stopp. Står alltid som «Mangler avviksmelding».",
         "<b>Innstilt:</b> avgangen er innstilt. Varsles fra 60 min før planlagt avgang.",
         "<b>Ingen sanntid:</b> minst 10 min etter planlagt avgang har avgangen fortsatt ingen sanntid, på en linje som ellers sender sanntid. Bussen kjører ikke, eller er ikke logget på vognløpet. Sjekkes hvert 2. minutt.",
         "<b>Følg opp med operatør</b> fram til 20 min etter planlagt avgang, deretter <b>Mangler avviksmelding</b> (mørkere rødt, først i stripa). Innstilte avganger står alltid som «Mangler avviksmelding».",
@@ -1075,7 +1083,7 @@ function renderInfoDrawer(el) {
         "Forsinkelsen sammenlignes bare når avgangen har passert minst ett stopp. Før start er sanntid som regel bare rutetiden.",
       ])}
       ${sec("Dette fanges ikke opp – og verdt å vite", [
-        "Forsinkelser som oppstår <b>underveis</b> på en tur som allerede har startet. Bare forsinkelse til start varsles.",
+        "Forsinkelser <b>underveis</b> på under 20 min.",
         "Avganger som har en melding bare på en <b>holdeplass</b>, ikke på avgangen eller linjen, regnes som uten melding og kan derfor få varsel.",
         "En buss som kjører, men på <b>feil vognløp</b>, kan ikke ses direkte: Entur har ingen kjøretøyposisjoner for Ruter. Det vi ser er at avgangen mangler sanntid.",
         "Linjer som ikke sender sanntid i det hele tatt, og avganger uten sanntid mer enn 90 min etter planlagt avgang.",
@@ -1136,6 +1144,7 @@ function renderMissDrawer(el) {
   const title = m.kind === "nexttrip" ? "Rekker trolig ikke neste tur" : m.level === "missing" ? "Mangler avviksmelding" : "Følg opp med operatør";
   const pv = m.prev || {};
   const why = m.kind === "nexttrip" ? `Kjøretøyet ${m.vehicle} kjører nå ${pv.line ? "linje " + pv.line.code : "en tur"} mot ${pv.to || "?"}, planlagt fram ${t(pv.aimedEnd)}, men ventes fram ${t(pv.expectedEnd)}. Neste tur med samme kjøretøy skal gå ${t(m.dep)} fra ${m.from || "?"}${m.delay > 0 ? `, altså ${Math.round(m.delay)} min før bussen er fram` : `, bare ${Math.round(-m.delay)} min etter at bussen er fram`}.`
+    : m.kind === "enroute" ? `Avgangen har startet og er ${Math.round(m.delay)} min forsinket ved neste stopp${m.nextStop ? ` (${m.nextStop})` : ""}. Så stor forsinkelse underveis bør ha en avviksmelding.`
     : m.kind === "cancelled" ? `Avgangen er innstilt.`
     : m.kind === "nort" ? `Planlagt avgang ${t(m.dep)} er passert med ${Math.round(m.since)} min, men avgangen har ingen sanntid. Enten kjører ikke bussen, eller så er den ikke logget på vognløpet (sanntidsfeil ute av drift).`
     : m.reason === "passed" ? `Avgangen har fått ny tid ${t(m.expected)} (planlagt ${t(m.dep)}), men den tiden er passert uten at avgangen har kjørt. Nå ${Math.round(m.delay)} min forsinket til start.`
@@ -1162,7 +1171,10 @@ function renderMissDrawer(el) {
       ${box("Hvorfor varsel", `<div class="rt"><div class="flag" style="${m.kind === "nexttrip" ? "background:#4a2f70;color:#e6d8ff" : m.level === "missing" ? "" : "background:#4a3a17;color:#ffe3a8"}">${esc(todo)}</div></div>
         <p>${esc(why)}</p><p class="muted" style="margin-top:6px">Det finnes ingen avviksmelding på avgangen, og ingen aktiv melding på hele linjen.</p>`)}
       ${box("Avgangen", `<div class="kv">${kv}</div>`)}
-      ${m.calls.length ? box(`Stoppemønster: ${m.calls.length} stopp`, splitCols("", head, rows)) : ""}
+      ${m.rt ? (() => { MAP_W = Math.max(260, Math.floor(boxInnerWidth())); MAP_H = Math.round(Math.min(520, Math.max(230, MAP_W * 0.62)));
+          const map = mapHtml([], m.rt.calls.map(c => [c[0], t(c[1]), c[7], c[8], false]), m.rt);
+          return (map ? box("", map) : "") + box(`Stoppemønster: ${m.rt.total} stopp`, liveCalls(m.rt, new Date())); })()
+        : m.calls.length ? box(`Stoppemønster: ${m.calls.length} stopp`, splitCols("", head, rows)) : ""}
     </div></div>`;
 }
 

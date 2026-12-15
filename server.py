@@ -59,6 +59,7 @@ NORT_CHECK_SECONDS = 120  # hvor ofte avganger uten sanntid sjekkes i JourneyPla
 CANCEL_AHEAD_MIN = 60     # innstilte avganger varsles fra så lenge før planlagt avgang
 NEW_TIME_MIN = 1          # forventet avgang fra første stopp minst så mye etter planen = avgangen har fått ny tid
 NEW_TIME_GRACE_MIN = 2    # den nye tiden regnes som passert så lenge etter, uten at avgangen har kjørt
+MISS_ENROUTE_MIN = 20     # forsinket underveis minst så mye (turen har startet) uten melding: "Mangler avviksmelding"
 NEXT_TRIP_LATE_MIN = 20   # "rekker trolig ikke neste tur": forrige tur ventes fram minst så lenge etter at neste tur skal gå
 
 ET_URL = "https://api.entur.io/realtime/v1/rest/et?datasetId=RUT"
@@ -834,6 +835,7 @@ def missing_messages(et_xml, situations, now):
                    den er minst MISS_ACUTE_MIN min etter planen.  reason: notime | passed | bigdelay
       cancelled  - innstilt avgang
       nort       - planlagt avgang passert med minst MISS_FOLLOWUP_MIN min, men ingen sanntid (mulig "sanntid ute av drift")
+      enroute    - turen har startet og er minst MISS_ENROUTE_MIN min forsinket ved neste stopp. Alltid "missing".
       nexttrip   - samme kjøretøy (VehicleRef) kjører en tur som ventes fram for sent til at det rekker sin neste tur
                    (fram minst NEXT_TRIP_LATE_MIN min etter at neste tur skal gå). Alltid "followup".
     level: "followup" (Følg opp med operatør) eller "missing" (Mangler avviksmelding: over MISS_ACUTE_MIN min etter planlagt avgang,
@@ -907,7 +909,18 @@ def missing_messages(et_xml, situations, now):
             kind, level, delay = "cancelled", "missing", None
         else:
             if rec:
-                continue   # har startet
+                # har startet: varsel bare ved stor forsinkelse underveis (ved neste stopp)
+                if not est:
+                    continue
+                nc = est[0]
+                na = parse_time(text(nc, "AimedArrivalTime") or text(nc, "AimedDepartureTime"))
+                ne = parse_time(text(nc, "ExpectedArrivalTime") or text(nc, "ExpectedDepartureTime"))
+                if not na or not ne or (ne - na).total_seconds() / 60 < MISS_ENROUTE_MIN:
+                    continue
+                kind, level, delay, reason = "enroute", "missing", (ne - na).total_seconds() / 60, None
+                need_names.add(text(nc, "StopPointRef"))
+                enroute_next = text(nc, "StopPointRef")
+        if text(evj, "Cancellation") != "true" and not rec:
             expected = parse_time(text(f, "ExpectedDepartureTime") or text(f, "ExpectedArrivalTime"))
             new_late = (expected - aimed).total_seconds() / 60 if expected else 0
             if new_late < NEW_TIME_MIN:                       # ingen ny tid
@@ -924,6 +937,7 @@ def missing_messages(et_xml, situations, now):
             level = "missing" if since >= MISS_ACUTE_MIN else "followup"
 
         out.append({"ref": ref, "kind": kind, "level": level, "line": lobj(line_id), "reason": reason if kind == "late" else None,
+                    "nextStop": enroute_next if kind == "enroute" else None,
                     "dep": aimed.isoformat(), "since": round(since, 1), "delay": None if delay is None else round(delay, 1),
                     "expected": calls and (text(f, "ExpectedDepartureTime") or None),
                     "vehicle": text(evj, "VehicleRef"),
@@ -979,6 +993,19 @@ def missing_messages(et_xml, situations, now):
 
     resolve_stop_names(sorted(q for q in need_names if q))
     for m in out:
+        if m["kind"] == "enroute":
+            # sanntid i samme form som check_realtime: [navn, rute, sanntid, avvik, passert, innstilt, berørt, lat, lon]
+            rc = []
+            for q, a, tm, r, x in m["calls"]:
+                d = round((parse_time(tm) - parse_time(a)).total_seconds() / 60, 1) if a and tm else None
+                rc.append([stop_name_cache.get(q) or q, a, tm, d, r, x, False, *(coord_for(q, stop_name_cache.get(q)) or [None, None])])
+            rec = [c for c in rc if c[4]]
+            nxt = next((c for c in rc if not c[4]), None)
+            m["rt"] = {"status": "running", "delay": m["delay"], "passed": len(rec), "total": len(rc),
+                       "last": rec and {"name": rec[-1][0], "time": rec[-1][2], "delay": rec[-1][3]} or None,
+                       "next": nxt and {"name": nxt[0], "time": nxt[2], "aimed": nxt[1]} or None,
+                       "calls": rc, "flag": None, "stated": None}
+            m["nextStop"] = stop_name_cache.get(m["nextStop"]) or m["nextStop"]
         for c in m["calls"]:
             c[0] = stop_name_cache.get(c[0]) or c[0]
         m["from"] = m["calls"][0][0] if m["calls"] else None

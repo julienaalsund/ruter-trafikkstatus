@@ -71,8 +71,12 @@ I detaljpanelet vises det som er likt én gang, og under «Meldingene i saken» 
 
 Øverst ligger tre felt. I Storskjerm viser de så mange meldinger som får plass:
 - **Sist opprettet**: pågående og kommende, nyeste først (opprettelsestid fra Entur).
-- **Ender snarest**: pågående meldinger med sluttid, den som slutter først øverst.
-- **Starter snarest**: kommende meldinger, den som starter først øverst.
+- **Ender snarest (neste 12 timer)**: pågående meldinger som slutter innen 12 timer, den som slutter først øverst.
+- **Starter snarest (neste 12 timer)**: kommende meldinger som starter innen 12 timer, den som starter først øverst.
+
+Langvarige meldinger og meldinger som starter langt fram, er ikke operative nå og vises derfor ikke i de to feltene
+(de dukker opp når de kommer innenfor 12 timer). «Sist opprettet» og tallene øverst viser fortsatt alle.
+Grensen er `HORIZON_HOURS` i `index.html` (0 = vis alle).
 
 Under dem, over hele bredden, ligger **I rute**: % i rute siste time for T-bane, trikk, bybuss, regionbuss og båt.
 Med `SIXTH_PANEL = "saker"` står **Flest saker nå** der i stedet (de 5 linjene og holdeplassene med flest pågående saker).
@@ -135,6 +139,8 @@ Den røde stripa varsler også om avganger som trolig burde hatt en avviksmeldin
   - den **nye tiden er passert** (med 2 min slingring) uten at avgangen har kjørt.
   Har avgangen fått en ny tid som ikke er passert ennå, varsles det bare når den nye tiden er **20 min eller mer** etter planen
   (da også før planlagt avgang). Grensene: `MISS_FOLLOWUP_MIN`, `MISS_ACUTE_MIN`, `NEW_TIME_MIN`, `NEW_TIME_GRACE_MIN` i `server.py`.
+- **Forsinket underveis**: avgangen har startet og er minst 20 min forsinket ved neste stopp (`MISS_ENROUTE_MIN`).
+  Står alltid som «Mangler avviksmelding». I detaljpanelet vises kart med beregnet bussposisjon og stoppemønster med sanntid.
 - **Innstilt**: avgangen er innstilt (varsles fra 60 min før planlagt avgang).
 - **Ingen sanntid**: planlagt avgang er passert med 10 min, men avgangen har ingen sanntid i JourneyPlanner. Enten kjører ikke bussen,
   eller så er den ikke logget på vognløpet («sanntidsfeil ute av drift»). Sjekkes hvert 2. minutt for startholdeplassene til
@@ -194,3 +200,4 @@ Siden oppdateres fortsatt hvert 30. sekund, og den åpne meldingen og sidene du 
 - `UNSURE = ["metro", "water"]`: transportmidler med usikre sanntidsdata (vises stiplet og svakere).
 - `WIDE_SHARE = 2 / 3`: terskelen for «Vises på flest holdeplasser».
 - `OLD_DAYS = 7`: når en melding uten sluttid regnes som gammel.
+- `HORIZON_HOURS = 12`: «Ender snarest» og «Starter snarest» viser bare meldinger innen så mange timer (0 = alle).
