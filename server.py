@@ -37,7 +37,7 @@ PORT = int(os.environ.get("PORT", "8000"))
 # Lokalt: bare denne maskinen. På nett (PORT satt av vertstjenesten): alle adresser.
 HOST = os.environ.get("HOST") or ("0.0.0.0" if "PORT" in os.environ else "127.0.0.1")
 PASSWORD = os.environ.get("DASHBOARD_PASSWORD") or None
-STATS_KEY = os.environ.get("STATS_KEY") or None   # nøkkel til /statistikk.csv?nokkel=... (uten nøkkel: adressen finnes ikke)
+STATS_KEY = (os.environ.get("STATS_KEY") or "").strip().strip('"\'') or None   # nøkkel til /statistikk.csv?nokkel=... (uten nøkkel: adressen finnes ikke)
 # Innlogging: cookien er en HMAC av passordet (ikke passordet selv), så den blir ugyldig når passordet byttes.
 LOGIN_COOKIE = "ts_login"
 LOGIN_TOKEN = hmac.new(PASSWORD.encode(), b"trafikkstatus-login-v1", hashlib.sha256).hexdigest() if PASSWORD else None
@@ -1325,9 +1325,19 @@ class Handler(SimpleHTTPRequestHandler):
             return
         if url.path == "/statistikk.csv":
             # skjult: bare med riktig nøkkel (STATS_KEY), ellers som om adressen ikke finnes. Krever ikke innlogging.
-            key = (urllib.parse.parse_qs(url.query).get("nokkel") or [""])[0]
-            if not STATS_KEY or not hmac.compare_digest(key.encode(), STATS_KEY.encode()) or not stats["csv"]:
+            # nøkkelen sammenlignes både som vanlig dekodet (+ = mellomrom) og bokstavelig (+ = +), så tegn som + i nøkkelen virker
+            raw = next((v for k, _, v in (x.partition("=") for x in url.query.split("&")) if k == "nokkel"), "")
+            keys = {(urllib.parse.parse_qs(url.query).get("nokkel") or [""])[0].strip(), urllib.parse.unquote(raw).strip()}
+            if not STATS_KEY or not any(hmac.compare_digest(k.encode(), STATS_KEY.encode()) for k in keys):
                 return self.send_error(404)
+            if not stats["csv"]:   # riktig nøkkel, men første henting etter oppstart er ikke ferdig
+                body = "Statistikken er ikke klar ennå (serveren har nettopp startet). Prøv igjen om et minutt.".encode("utf-8")
+                self.send_response(503)
+                self.send_header("Content-Type", "text/plain; charset=utf-8")
+                self.send_header("Retry-After", "60")
+                self.end_headers()
+                self.wfile.write(body)
+                return
             body = ("\ufeff" + stats["csv"]).encode("utf-8")
             self.send_response(200)
             self.send_header("Content-Type", "text/csv; charset=utf-8")
