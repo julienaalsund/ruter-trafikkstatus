@@ -154,6 +154,8 @@ Den røde stripa varsler også om avganger som trolig burde hatt en avviksmeldin
   Har avgangen fått en ny tid som ikke er passert ennå, varsles det bare når den nye tiden er **20 min eller mer** etter planen
   (da også før planlagt avgang). Grensene: `MISS_FOLLOWUP_MIN`, `MISS_ACUTE_MIN`, `NEW_TIME_MIN`, `NEW_TIME_GRACE_MIN` i `server.py`.
 - **Forsinket underveis**: avgangen har startet og er minst 20 min forsinket ved neste stopp (`MISS_ENROUTE_MIN`).
+  Knappen «Underveis» i toppfeltet skjuler disse, både på Storskjerm og i Arbeidsvisning. Valget huskes i nettleseren, og stripa viser «N underveis skjult».
+  `?underveis=0` i adressen (f.eks. `http://localhost:8000/?underveis=0`) skjuler dem alltid, nyttig for storskjermer.
   Står alltid som «Mangler avviksmelding». I detaljpanelet vises kart med beregnet bussposisjon og stoppemønster med sanntid.
 - **Innstilt**: avgangen er innstilt (varsles fra 60 min før planlagt avgang).
 - **Ingen sanntid**: planlagt avgang er passert med 15 min, men avgangen har ingen sanntid i JourneyPlanner. Enten kjører ikke bussen,

@@ -247,6 +247,9 @@
   .thbtn { all: unset; display: none; cursor: pointer; font-size: 14px; color: var(--muted); background: var(--row); border-radius: 8px; padding: 5px 12px; margin-right: 14px; white-space: nowrap; }
   .thbtn:hover { background: var(--line); color: var(--text); }
   body.work .thbtn { display: inline-block; }
+  .thbtn.ervbtn { display: inline-block; }
+  .thbtn.ervbtn.off { color: var(--text); background: var(--line); }
+  .rtbar .rthid { flex: none; opacity: .7; font-style: italic; }
   /* Tilbakemelding (bare i Arbeidsvisning) */
   #drawer .fb .who { font-size: 17px; font-weight: 600; }
   #drawer .fb .mail { color: var(--blue); }
@@ -393,6 +396,7 @@
     <div class="spacer"></div>
     <button class="infobtn" data-info title="Hva varslene i den røde stripa fanger opp – og ikke">ⓘ Om varslene</button>
     <button class="infobtn" data-feedback title="Send tilbakemelding om dashbordet">✉ Tilbakemelding</button>
+    <button class="thbtn ervbtn" id="ervBtn" title="Vis eller skjul varsler om avganger som er forsinket underveis (huskes i denne nettleseren; ?underveis=0 i adressen skjuler dem alltid)"></button>
     <button class="thbtn" id="themeBtn" title="Bytt mellom lyst og mørkt tema (bare Arbeidsvisning)"></button>
     <label class="hzsel" title="Tidsgrense for Sist opprettet, Avsluttes snarest og Starter snarest (bare Arbeidsvisning)">Tidsgrense
       <select id="hzSel"><option value="6">6 t</option><option value="12">12 t</option><option value="24">24 t</option><option value="48">48 t</option><option value="0">Ingen grense</option></select></label>
@@ -453,6 +457,9 @@ let byId = {};                    // saksnummer -> melding
 let selectedId = null;            // åpen melding i detaljpanelet
 let workHorizon = (() => { const v = localStorage.getItem("workHorizon"); return v !== null && !isNaN(+v) ? +v : HORIZON_HOURS; })();
 const horizonHours = () => work ? workHorizon : HORIZON_HOURS;
+// Skjul «Forsinket underveis» (kind "enroute") i stripa. Huskes per nettleser; ?underveis=0 i adressen skjuler dem alltid (storskjermer).
+const ERV_FORCED = new URLSearchParams(location.search).get("underveis") === "0";
+let hideEnroute = ERV_FORCED || localStorage.getItem("hideEnroute") === "1";
 
 function setMode() {
   work = location.hash === WORK_HASH;
@@ -484,6 +491,20 @@ addEventListener("hashchange", setMode);
     for (const k in pages) pages[k] = 0;
     if (data) { renderViews(); requestAnimationFrame(() => trimLists()); }
   });
+}
+{
+  const btn = document.getElementById("ervBtn");
+  btn.addEventListener("click", () => {
+    hideEnroute = !hideEnroute;
+    if (!ERV_FORCED) try { localStorage.setItem("hideEnroute", hideEnroute ? "1" : "0"); } catch (e) {}
+    if (data) { renderViews(); requestAnimationFrame(() => trimLists()); } else ervLabel(0);
+  });
+  ervLabel(0);
+}
+function ervLabel(n) {
+  const btn = document.getElementById("ervBtn");
+  btn.classList.toggle("off", hideEnroute);
+  btn.textContent = hideEnroute ? `Underveis: skjult${n ? ` (${n})` : ""}` : "Underveis: vis";
 }
 document.getElementById("toggle").addEventListener("click", e => {
   const m = e.target.dataset?.mode;
@@ -773,7 +794,10 @@ function renderViews() {
   // Rød stripe over feltene, bare når noe må følges opp: avganger uten avviksmelding og meldinger som ikke stemmer med sanntid.
   // Storskjerm viser maks BAR_MAX varsler, Arbeidsvisning alle (og der kan de klikkes på).
   const rtList = all.filter(s => s.rtFlag);
-  const miss = data.missing || [];
+  const missAll = data.missing || [];
+  const miss = hideEnroute ? missAll.filter(m => m.kind !== "enroute") : missAll;
+  const ervHidden = missAll.length - miss.length;
+  ervLabel(ervHidden);
   const sel = id => work && id === selectedId ? " sel" : "";
   const items = [
     ...miss.filter(m => m.level === "missing").map(m => ["Mangler avviksmelding",
@@ -797,6 +821,7 @@ function renderViews() {
   bar.innerHTML = groups.map(({g, list}) =>
     `<div class="rtrow"><span class="rth${g === "Mangler avviksmelding" ? " acute" : ""}">⚠ ${g}</span>${list.slice(0, ROW_MAX).join("")}` +
     (list.length > ROW_MAX ? `<span class="rtmore">+${list.length - ROW_MAX} til</span>` : "") +
+    (g === "Mangler avviksmelding" && ervHidden ? `<span class="rthid">${ervHidden} underveis skjult</span>` : "") +
     `</div>`).join("");
   // Lilla boks: kjøretøy som trolig ikke rekker neste tur
   const nt = document.getElementById("ntBar");

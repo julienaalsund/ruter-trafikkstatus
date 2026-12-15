@@ -1280,7 +1280,7 @@ class Handler(SimpleHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(body)
             return
-        if self.path in ("/", "/index.html"):
+        if url.path in ("/", "/index.html"):   # url.path: tåler ?underveis=0 o.l.
             if PASSWORD:
                 # fornyer innloggingen ved hvert besøk, så den ikke går ut så lenge siden brukes
                 body = (HERE / "index.html").read_bytes()
