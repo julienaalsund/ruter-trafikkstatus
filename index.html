@@ -167,7 +167,7 @@
   body:not(.wn):not(.work) .panel .list { flex: 1; min-height: 0; overflow: hidden; }
   /* Arbeidsvisning på bred skjerm: siden fyller vinduet, «I rute» nederst, feltene viser så mange avvik som får plass per side */
   @media (min-width: 1351px) {
-    body.work:not(.wn) #stage { height: 100vh; min-height: 720px; }
+    body.work:not(.wn) #stage { height: auto; min-height: 100vh; }
     body.work:not(.wn) main { min-height: 0; }
     body.work:not(.wn) .grid { grid-template-rows: minmax(0, 1fr) auto; }
     body.work:not(.wn) .panel { overflow: hidden; }
@@ -239,6 +239,10 @@
   .infobtn { all: unset; display: none; cursor: pointer; font-size: 14px; color: var(--muted); background: var(--row); border-radius: 8px; padding: 5px 12px; margin-right: 14px; white-space: nowrap; }
   .infobtn:hover { background: var(--line); color: var(--text); }
   body.work .infobtn { display: inline-block; }
+  /* Arbeidsvisning: mange varsler skal ikke klemme feltene. Feltene beholder en minstehøyde, og siden kan rulles. */
+  html:has(body.work), body.work { overflow-y: auto; }
+  body.work #stage { position: relative; }
+  body.work .grid { min-height: 600px; }
   /* Tidsgrense for feltene (bare i Arbeidsvisning) */
   .hzsel { display: none; align-items: center; gap: 6px; font-size: 14px; color: var(--muted); margin-right: 14px; white-space: nowrap; }
   .hzsel select { background: var(--row); color: var(--text); border: 0; border-radius: 8px; padding: 5px 8px; font: inherit; cursor: pointer; }
@@ -715,7 +719,9 @@ function createdText(s, now) {
 }
 
 function total(id, label, n) {
-  document.getElementById(id).innerHTML = `${label}<b>${n}</b>`;
+  const el = document.getElementById(id);
+  el.innerHTML = `${label}<b>${n}</b>`;
+  el.title = "Telles fra midnatt til midnatt, også meldinger som er lukket eller utløpt.";
 }
 
 // ---- Connect Bus ----
@@ -862,7 +868,9 @@ function renderViews() {
   fill("vNew", all.filter(s => H <= 0 || (s.created && t(s.created) >= since)).sort(byCreatedDesc), (s, now) =>
     `${statusTag(s, now)}<span class="hi">${createdText(s, now)}</span><span class="right muted">${periodText(toDate(s.start), toDate(s.end), now)}</span>`,
     H > 0 ? `Ingen meldinger opprettet de siste ${H} timene.` : "Ingen meldinger.");
-  total("tNew", "Opprettet i dag:", all.filter(s => s.created && dayKey(new Date(s.created)) === today).length);
+  // Avvik i dag: telles på serveren fra midnatt til midnatt, også meldinger som er lukket eller utløpt (se dayStats i server.py)
+  const ds = data.dayStats?.day === today ? data.dayStats : null;
+  total("tNew", "Avvik opprettet i dag:", ds ? ds.created : all.filter(s => s.created && dayKey(new Date(s.created)) === today).length);
 
   // Vises på flest: pågående som dekker minst WIDE_SHARE av linjen, flest stopp først
   document.getElementById("wideHint").textContent = `minst ${Math.round(WIDE_SHARE * 100)} % av linjen`;
@@ -890,7 +898,7 @@ function renderViews() {
     const bar = st ? `<span class="pb"><div style="width:${Math.round(100 * Math.max(0, Math.min(1, (en - now) / (en - st))))}%"></div></span>` : "";
     return `<span>${periodText(st, en, now)}</span>${bar}<span class="hi right">${duration(en - now)} igjen</span>`;
   }, H > 0 ? `Ingen pågående meldinger avsluttes de neste ${H} timene.` : "Ingen pågående meldinger med sluttid.");
-  total("tEnd", "Avsluttes i dag:", active.filter(s => s.end && dayKey(new Date(s.end)) === today).length); // fram til midnatt, uansett tidsgrense
+  total("tEnd", "Avvik avsluttet i dag:", ds ? ds.ended : "–");
 
   // Starter snarest
   const starting = upcoming.filter(s => s.start && t(s.start) <= horizon).sort((a, b) => t(a.start) - t(b.start));
@@ -901,7 +909,7 @@ function renderViews() {
   // Tallene øverst følger tidsgrensen: pågående = avsluttes innen grensen, kommende = starter innen grensen (som feltene)
   document.getElementById("actPill").textContent = H > 0 ? `${ending.length} pågående (${H} t)` : `${active.length} pågående`;
   document.getElementById("upPill").textContent = H > 0 ? `${starting.length} kommende (${H} t)` : `${upcoming.length} kommende`;
-  total("tStart", "Starter i dag:", upcoming.filter(s => s.start && dayKey(new Date(s.start)) === today).length); // fram til midnatt, uansett tidsgrense
+  total("tStart", "Avvik startet i dag:", ds ? ds.started : "–");
 
   // Teller nederst: Connect Bus-meldinger via API opprettet i dag (også avsluttede, så lenge Entur har dem)
   const cbDay = dayKey(new Date());
@@ -1206,7 +1214,7 @@ function renderInfoDrawer(el) {
         "Har avgangen fått en ny tid som ikke er passert ennå, varsles det bare når den nye tiden er <b>20 min eller mer</b> etter planen.",
         "<b>Innstilt:</b> avgangen er innstilt. Varsles fra 60 min før planlagt avgang.",
         "<b>Ingen sanntid:</b> minst 15 min etter planlagt avgang har avgangen fortsatt ingen sanntid, på en linje som ellers sender sanntid. Bussen kjører ikke, eller er ikke logget på vognløpet. Sjekkes hvert 2. minutt.",
-        "<b>Følg opp med operatør</b> fram til 20 min etter planlagt avgang, deretter <b>Mangler avviksmelding</b> (mørkere rødt, først i stripa). Innstilte avganger står alltid som «Mangler avviksmelding».",
+        "<b>Følg opp med operatør</b> fram til 20 min etter planlagt avgang, deretter <b>Mangler avviksmelding</b> (mørkere rødt). Innstilte avganger står alltid som «Mangler avviksmelding».",
         "Varselet forsvinner når avgangen starter, får sanntid, får en avviksmelding eller er ferdig etter planen.",
         "Som avviksmelding teller en melding på <b>avgangen</b> (også om den ikke har startet ennå), eller en aktiv melding på <b>hele linjen</b>.",
       ])}

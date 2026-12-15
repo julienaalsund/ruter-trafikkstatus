@@ -94,8 +94,24 @@ Disse to feltene er skjult. Sett `SHOW_WIDE_NONE = true` for å få dem tilbake,
 Helt til høyre på hver melding står RuterLogg-nummeret, for eksempel **RL 78889** for `RUT:SituationNumber:2026-78889-1`.
 Sammenslåtte saker viser sakens felles nummer. Meldinger uten slikt nummer (for eksempel `SM-…`) får ikke noe RL-nummer.
 
-Nederst i hvert felt står totalen for i dag, fram til midnatt og uansett tidsgrense: «Opprettet i dag» for Sist opprettet,
-«Avsluttes i dag» for Avsluttes snarest og «Starter i dag» for Starter snarest. De skjulte feltene viser «Totalt».
+Nederst i hvert felt står **avvik i dag**, telt fra midnatt til midnatt (norsk tid) og uansett tidsgrense: «Avvik opprettet i dag»
+under Sist opprettet, «Avvik avsluttet i dag» under Avsluttes snarest og «Avvik startet i dag» under Starter snarest. De skjulte feltene viser «Totalt».
+Serveren teller (`update_day_counts` i `server.py`), og meldinger som er lukket eller utløpt telles med:
+- **Opprettet**: meldinger med opprettelsestid i dag.
+- **Startet**: meldinger som er aktive og har start i dag.
+- **Avsluttet**: meldinger som var aktive og ikke er det lenger, fordi sluttiden er passert eller fordi de ble lukket før tiden.
+
+Hver melding (saksnummer) telles én gang, så tallene kan være litt høyere enn antall rader, siden like meldinger slås sammen.
+Telleren lagrer det den har sett i `day_counts.json`. Det telles bare mens serveren kjører.
+
+**Statistikk per dag** (vises ikke på siden): serveren skriver `avvik_per_dag.csv` i prosjektmappa, med én rad per dag
+(`dato;opprettet;startet;avsluttet;api`, semikolon så den åpnes rett i Excel). Dagens rad oppdateres hvert minutt.
+Fila kan også lastes ned fra **`/statistikk.csv?nokkel=<STATS_KEY>`**, som er nyttig på Render der man ikke kommer til filene.
+- Sett miljøvariabelen `STATS_KEY` til en lang, tilfeldig nøkkel (på Render under *Environment*; lokalt f.eks. `$env:STATS_KEY = "..."` i PowerShell før `python server.py`).
+- Uten `STATS_KEY`, eller med feil nøkkel, svarer adressen «404», som om den ikke finnes. Den krever ikke innlogging, så nøkkelen er det eneste som beskytter den.
+- **Render:** disken er ikke fast, så både `day_counts.json` og `avvik_per_dag.csv` forsvinner ved omstart og når tjenesten sovner.
+  Last ned fila jevnlig, og regn med at dager med søvn eller omstart har for lave tall. Komplett statistikk krever en server med fast lagring som alltid kjører.
+- `day_counts.json` og `avvik_per_dag.csv` ligger ikke i git.
 
 Pågående meldinger uten sluttid som har vært aktive i over 7 dager får rød merkelapp.
 
@@ -182,7 +198,7 @@ Varslene sorteres også slik uten demping, så Storskjermens «maks 3 per linje�
   den nye bussen logger på. Ruter legger ikke ut planlagte vognløp til Entur (`vehicleAssignment` er tom i JourneyPlanner).
 
 Fram til 20 min etter planlagt avgang står det **«Følg opp med operatør»**. Etter det, og alltid for innstilte avganger,
-står det **«Mangler avviksmelding»** (mørkere rødt, først i stripa). Varselet forsvinner når avgangen starter, får sanntid,
+står det **«Mangler avviksmelding»** (mørkere rødt). Varselet forsvinner når avgangen starter, får sanntid,
 får en avviksmelding eller er ferdig etter planen. En avviksmelding teller når den gjelder avgangen (også når den står som kommende, fordi slike meldinger ofte
 gjelder fra avgangstiden), eller når den er aktiv og gjelder hele linjen (uten bestemte holdeplasser). Meldinger på enkelte holdeplasser teller ikke.
 I Arbeidsvisning kan du klikke på varselet for å se hvorfor, kjøretøy, tur-ID og stoppene.
@@ -194,6 +210,7 @@ Bytt med bryteren øverst til høyre, eller åpne **http://localhost:8000/#arbei
 
 I **Arbeidsvisning**:
 - velger du tidsgrensen for de tre feltene øverst i **Tidsgrense** (se «Visningen»)
+- kan siden rulles når det er mange varsler. Feltene beholder en minstehøyde (600 px), så de ikke blir klemt av den røde stripa.
 - bytter du mellom lyst og mørkt tema med **☀ Lyst / ☾ Mørkt** øverst. Valget huskes per nettleser, og mørkt er standard.
   Storskjerm er alltid mørk. Fargene for begge temaene står som variabler øverst i `<style>` i `index.html`
   (`:root` for mørkt, `html:has(body.work.light)` for lyst). I lyst tema vises kartet uten mørkning.

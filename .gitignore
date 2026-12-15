@@ -8,3 +8,7 @@ veileder/_video_tmp/
 cb_api_seen.json
 cb_api_seen.tmp
 utvikling/bilder/
+day_counts.json
+day_counts.tmp
+avvik_per_dag.csv
+avvik_per_dag.tmp

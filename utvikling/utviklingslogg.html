@@ -227,6 +227,10 @@
     <dt>Valg</dt><dd>Er forventet tid passert uten at bussen har vært på stoppet, strekes tiden over, og avviket vises som «≥ +17 min».</dd>
     <dt>Funnet</dt><dd><b>Sanntiden fra Entur kan henge etter</b> når en buss ikke har startet. Testet med ekte avganger på linje 3 og 5.</dd></dl></div>
   <figure><img src="bilder/v7-naa-arbeidsvisning.jpg" alt=""><figcaption>Arbeidsvisning 15. des. (06c145b), med et varsel åpnet.</figcaption></figure>
+  <div class="chg"><span class="c">ikke committet</span><div class="t">For mange varsler: strengere grense, demping og «underveis» fjernet</div><dl>
+    <dt>Ønske</dt><dd><q>Det er veldig mange varsler nå på følg opp med operatør</q>. Først grensen fra 10 til 15 min. Så en måte å skjule forsinkelser underveis, og deretter en «dempet» modus: <q>Dersom det er mer enn et visst antall varsler, så skjuler den de som er minst viktige å følge med på</q>.</dd>
+    <dt>Valg</dt><dd>Grensen for forsinket til start og ingen sanntid ble 15 min. Knappen «Varsler: alle / dempet» (Storskjerm og Arbeidsvisning, eller <code>?varsler=dempet</code>) viser maks 10 varsler etter prioritet: ingen sanntid, stemmer ikke med sanntid, innstilt, over 20 min, 15–20 min, rekker ikke neste tur. Prioriteten ble justert to ganger av brukeren. Først var innstilte øverst, så «stemmer ikke med sanntid», og til slutt «ingen sanntid». Et forsøk der de øverste aldri ble dempet, ble forkastet: <b>10 uansett</b>. Forsinket underveis ble til slutt <b>fjernet helt</b>.</dd>
+    <dt>Funnet</dt><dd>En ettermiddag med 40–87 varsler samtidig. Bare «over 20 min» fylte de 10 plassene, og på det meste manglet 14 avganger sanntid samtidig. <b>Det viktigste for operatørene er avganger uten sanntid</b> og meldinger som er feil, før forsinkelser.</dd></dl></div>
 </section>
 
 <section>
@@ -247,7 +251,7 @@
     <tr><td>Se avvik slik kunden ser dem</td><td>Meldinger kan stå på langt flere holdeplasser enn teksten tilsier (linje 410: 7 nevnt, vist på 67).</td></tr>
     <tr><td>Fange glemte og langvarige meldinger</td><td>Meldinger aktive siden mars og sluttider i 2028. De blir ikke alltid avsluttet.</td></tr>
     <tr><td>Bare se det som er operativt relevant nå</td><td>12-timersgrensen. Langvarige meldinger krever ingen handling nå.</td></tr>
-    <tr><td>Oppdage avganger som mangler avviksmelding</td><td>Forsinket til start, underveis, innstilt og uten sanntid, med to nivåer: følg opp med operatør, og mangler melding.</td></tr>
+    <tr><td>Oppdage avganger som mangler avviksmelding</td><td>Forsinket til start, innstilt og uten sanntid, med to nivåer: følg opp med operatør, og mangler melding. Underveis ble prøvd og fjernet.</td></tr>
     <tr><td>Oppdage meldinger som ikke lenger stemmer</td><td>Kjørt inn, feil forsinkelse, ferdig kjørt, og innstilt som likevel kjører.</td></tr>
     <tr><td>Varsel før neste tur blir forsinket</td><td>«Rekker trolig ikke neste tur». Grensen 20 min for å unngå støy.</td></tr>
     <tr><td>Følge med på automatisk opprettede meldinger</td><td>API-meldinger fra operatør kommer inn uten at noen får beskjed. Trenger markering og dagstotal.</td></tr>
@@ -258,6 +262,7 @@
     <tr><td>Ærlighet om datakvalitet</td><td>T-bane og båt merket usikre, og en forklaring av hva som ikke fanges opp.</td></tr>
     <tr><td>Se kvalitetsfeil i meldingene</td><td>Feil engelsk tekst ble synlig da like meldinger ble sammenlignet.</td></tr>
     <tr><td>Enkel tilbakemelding</td><td>Med valgfritt skjermbilde.</td></tr>
+    <tr><td>Prioritere når det er mange varsler</td><td>På travle dager blir det for mange varsler. Rekkefølge: ingen sanntid, feil melding, innstilt, så forsinkelser. Maks 10 i dempet modus.</td></tr>
   </table>
   </section>
 </section>
@@ -289,15 +294,17 @@
     <li><b>Felles «sett»-status</b>: forkastet, fordi det krever database.</li>
     <li><b>Merking av alle Connect Bus-meldinger</b>: byttet ut med bare API-meldinger, og navnet ble forkortet til «API».</li>
     <li><b>2, 5 og 10 min grense for neste tur</b>: for mye støy, og 20 min ble valgt.</li>
+    <li><b>Varsel for forsinket underveis</b> (minst 20 min): fjernet. Det ga for mange varsler, og det er mindre viktig enn avganger som ikke har startet.</li>
+    <li><b>10 min grense for forsinket til start</b>: hevet til 15 min. <b>Skjermede kategorier i dempet modus</b>: forkastet til fordel for maks 10 uansett.</li>
     <li><b>Bibliotek som tegner skjermbilde</b>, og <b>skjema som sender e-post fra serveren</b>: forkastet eller utsatt. Slack var ikke ønsket.</li>
   </ul>
 
   <h2 style="margin-top:16px">8. Åpne spørsmål og mulige neste steg</h2>
   <ul>
     <li><b>API-hypotesen</b> (meldinger uten RL-nummer = API) bør bekreftes internt.</li>
-    <li><b>Grensene</b> er satt for å prøve ut: 10/20 min, 60 min før innstilt, 20 min for neste tur, 12 t og 7 dager. De bør evalueres i bruk.</li>
+    <li><b>Grensene</b> er satt for å prøve ut: 15/20 min, maks 10 i dempet modus, 60 min før innstilt, 20 min for neste tur, 12 t og 7 dager. De bør evalueres i bruk.</li>
     <li><b>«I rute»</b>: Stemmer nivået og «kjørt for tidlig» med Ruters interne tall?</li>
-    <li><b>Avganger som startet mer enn 10 min for sent</b> varsles ikke. «Minst X min» kan også regnes videre framover i stoppemønsteret.</li>
+    <li><b>Avganger som har startet</b> varsles ikke lenger, selv om de er forsinket underveis. «Minst X min» kan også regnes videre framover i stoppemønsteret.</li>
     <li><b>Kobling til RuterLogg</b> (om det finnes et API) kan vise om det finnes en sak for avganger uten melding.</li>
     <li><b>Kjøretøyposisjoner og planlagte vognløp</b> hos Ruter internt vil gjøre «feil vognløp» og «neste tur» mye bedre.</li>
     <li><b>Lagring og drift</b>: database for sikker dagstelling og felles «sett», og en avklaring av intern plattform i stedet for en ekstern gratistjeneste.</li>

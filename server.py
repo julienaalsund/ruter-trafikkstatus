@@ -8,6 +8,7 @@ På nett (f.eks. Render) styres serveren med miljøvariabler:
   PORT                 porten tjenesten skal lytte på (settes av Render). Når den er satt, lyttes det på alle adresser.
   DASHBOARD_PASSWORD   passord for siden (egen innloggingsside, bare passord). Ikke satt = ingen innlogging (lokalt).
   ET_CLIENT_NAME       navnet serveren oppgir til Entur
+  STATS_KEY            nøkkel for å laste ned statistikken: /statistikk.csv?nokkel=<STATS_KEY>. Ikke satt = adressen finnes ikke.
 
 Kilder (åpne API-er, ingen nøkkel):
   - SIRI-ET  (avganger/forsinkelser): https://api.entur.io/realtime/v1/rest/et?datasetId=RUT
@@ -36,6 +37,7 @@ PORT = int(os.environ.get("PORT", "8000"))
 # Lokalt: bare denne maskinen. På nett (PORT satt av vertstjenesten): alle adresser.
 HOST = os.environ.get("HOST") or ("0.0.0.0" if "PORT" in os.environ else "127.0.0.1")
 PASSWORD = os.environ.get("DASHBOARD_PASSWORD") or None
+STATS_KEY = os.environ.get("STATS_KEY") or None   # nøkkel til /statistikk.csv?nokkel=... (uten nøkkel: adressen finnes ikke)
 # Innlogging: cookien er en HMAC av passordet (ikke passordet selv), så den blir ugyldig når passordet byttes.
 LOGIN_COOKIE = "ts_login"
 LOGIN_TOKEN = hmac.new(PASSWORD.encode(), b"trafikkstatus-login-v1", hashlib.sha256).hexdigest() if PASSWORD else None
@@ -307,6 +309,94 @@ def mark_connect_bus(situations, sx_xml, now):
         except OSError as e:
             print(f"Kunne ikke lagre {CB_SEEN_FILE.name}: {e}", flush=True)
     return [[sid, created] for sid, created in cb_seen.items()]
+
+
+# ---------------------------------------------------------------- avvik i dag (dagstellere med historikk)
+# Teller avviksmeldinger per døgn (norsk tid, midnatt til midnatt), også de Entur ikke lenger sender:
+#   created - opprettet i dag, started - startet i dag (aktiv nå, start i dag), ended - avsluttet i dag (var aktiv, er ikke lenger det:
+#   utløpt eller lukket før tiden). Hver melding (saksnummer) telles én gang. Ved midnatt flyttes tallene til historikken.
+# Lagres i fil så det overlever omstart (ikke på Render: der er disken ikke fast). Mens serveren er nede, telles ingenting.
+DAY_FILE = HERE / "day_counts.json"
+STATS_CSV = HERE / "avvik_per_dag.csv"   # én rad per dag, for statistikk. Vises ikke på siden.
+
+
+def oslo_day(dt):
+    """Dato i norsk tid (YYYY-MM-DD). Sommertid fra siste søndag i mars til siste søndag i oktober, kl. 01 UTC.
+    Regnes ut selv, fordi Python på Windows ofte mangler tidssonedata."""
+    dt = dt.astimezone(timezone.utc)
+    def last_sunday(month):
+        d = datetime(dt.year, month + 1, 1, 1, tzinfo=timezone.utc) - timedelta(days=1)
+        return d - timedelta(days=(d.weekday() + 1) % 7)
+    offset = 2 if last_sunday(3) <= dt < last_sunday(10) else 1
+    return (dt + timedelta(hours=offset)).date().isoformat()
+
+
+def load_day_counts():
+    try:
+        d = json.loads(DAY_FILE.read_text(encoding="utf-8"))
+        if isinstance(d, dict) and isinstance(d.get("day"), str):
+            return {"day": d["day"], "created": set(d.get("created", [])), "started": set(d.get("started", [])),
+                    "ended": set(d.get("ended", [])), "active": set(d.get("active", [])), "history": dict(d.get("history", {}))}
+    except (OSError, ValueError, AttributeError, TypeError):
+        pass
+    return None
+
+
+day_counts = load_day_counts()
+
+
+def api_count(day):
+    return sum(1 for c in cb_seen.values() if (t := parse_time(c)) and oslo_day(t) == day)
+
+
+def update_day_counts(situations, now):
+    global day_counts
+    today = oslo_day(now)
+    active_now = {s["id"] for s in situations if s["status"] == "active" and s["id"]}
+    dc = day_counts
+    if dc is None:
+        dc = day_counts = {"day": today, "created": set(), "started": set(), "ended": set(), "active": active_now, "history": {}}
+    if dc["day"] != today:   # ny dag: lagre gårsdagen i historikken og begynn på nytt
+        dc["history"][dc["day"]] = {"created": len(dc["created"]), "started": len(dc["started"]),
+                                    "ended": len(dc["ended"]), "api": api_count(dc["day"])}
+        dc.update(day=today, created=set(), started=set(), ended=set())
+    for s in situations:
+        sid = s["id"]
+        if not sid:
+            continue
+        if s["created"] and oslo_day(parse_time(s["created"])) == today:
+            dc["created"].add(sid)
+        if s["status"] == "active" and s["start"] and oslo_day(parse_time(s["start"])) == today:
+            dc["started"].add(sid)
+    dc["ended"] |= dc["active"] - active_now
+    dc["ended"] -= active_now          # kom den tilbake (f.eks. et hull i dataene), er den ikke avsluttet likevel
+    dc["active"] = active_now
+    try:
+        tmp = DAY_FILE.with_suffix(".tmp")
+        tmp.write_text(json.dumps({k: sorted(v) if isinstance(v, set) else v for k, v in dc.items()}, ensure_ascii=False), encoding="utf-8")
+        tmp.replace(DAY_FILE)
+    except OSError as e:
+        print(f"Kunne ikke lagre {DAY_FILE.name}: {e}", flush=True)
+    today_row = {"created": len(dc["created"]), "started": len(dc["started"]), "ended": len(dc["ended"]), "api": api_count(today)}
+    stats["csv"] = stats_csv(dc["history"] | {today: today_row})
+    try:
+        tmp = STATS_CSV.with_suffix(".tmp")
+        tmp.write_text(stats["csv"], encoding="utf-8-sig")   # med BOM, så Excel leser æøå riktig
+        tmp.replace(STATS_CSV)
+    except OSError as e:
+        print(f"Kunne ikke lagre {STATS_CSV.name}: {e}", flush=True)
+    return {"day": today, **today_row}
+
+
+stats = {"csv": None}
+
+
+def stats_csv(days):
+    """Semikolon-separert (norsk Excel), eldste dag først. Dagens rad oppdateres hvert minutt."""
+    rows = ["dato;opprettet;startet;avsluttet;api"]
+    for d, v in sorted(days.items()):
+        rows.append(f"{d};{v.get('created', '')};{v.get('started', '')};{v.get('ended', '')};{v.get('api', '')}")
+    return "\r\n".join(rows) + "\r\n"
 
 
 line_stops_cache = {}  # linje-id -> (hentet-tid, sett med holdeplassnavn)
@@ -1048,6 +1138,7 @@ def build():
     situations = parse_situations(sx_xml, now)
     check_realtime(et_xml, situations, now)
     cb_created = mark_connect_bus(situations, sx_xml, now)
+    day_stats = update_day_counts(situations, now)
     missing = missing_messages(et_xml, situations, now)
 
     active = [s for s in situations if s["status"] == "active"]
@@ -1112,6 +1203,7 @@ def build():
         "active": [slim(s) for s in active_sorted],
         "upcoming": [slim(s) for s in upcoming_sorted],
         "connectBusCreated": cb_created,
+        "dayStats": day_stats,             # avvik i dag: opprettet, startet, avsluttet, API (historikken ligger bare i avvik_per_dag.csv)
         "missing": missing,               # avganger som trolig mangler avviksmelding   # [saksnøkkel, opprettet] – siden teller dem som er opprettet i dag
     }
 
@@ -1230,6 +1322,19 @@ class Handler(SimpleHTTPRequestHandler):
             self.send_header("Content-Type", "text/plain")
             self.end_headers()
             self.wfile.write(b"ok")
+            return
+        if url.path == "/statistikk.csv":
+            # skjult: bare med riktig nøkkel (STATS_KEY), ellers som om adressen ikke finnes. Krever ikke innlogging.
+            key = (urllib.parse.parse_qs(url.query).get("nokkel") or [""])[0]
+            if not STATS_KEY or not hmac.compare_digest(key.encode(), STATS_KEY.encode()) or not stats["csv"]:
+                return self.send_error(404)
+            body = ("\ufeff" + stats["csv"]).encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "text/csv; charset=utf-8")
+            self.send_header("Content-Disposition", "attachment; filename=avvik_per_dag.csv")
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(body)
             return
         if url.path == "/login":
             return self.redirect("/") if self.logged_in() else self.login_page()
