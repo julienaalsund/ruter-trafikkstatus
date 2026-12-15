@@ -463,11 +463,13 @@ const horizonHours = () => work ? workHorizon : HORIZON_HOURS;
 const DAMP_MAX = 10;
 const DAMP_FORCED = new URLSearchParams(location.search).get("varsler") === "dempet";
 let damped = DAMP_FORCED || localStorage.getItem("alertsDamped") === "1";
-// 0 stemmer ikke med sanntid (dempes aldri) · 1 innstilt · 2 ikke startet, over 20 min · 4 ikke startet, 15–20 min ·
-// 5 forsinket underveis, ingen sanntid, rekker trolig ikke neste tur
+// 0 ingen sanntid · 1 stemmer ikke med sanntid (0 og 1 dempes aldri) · 2 innstilt · 3 ikke startet, over 20 min ·
+// 4 ikke startet, 15–20 min · 5 forsinket underveis, rekker trolig ikke neste tur
+const DAMP_KEEP_TIER = 1;
 function alertTier(m) {
-  if (m.kind === "cancelled") return 1;
-  if (m.kind === "late") return m.level === "missing" ? 2 : 4;
+  if (m.kind === "nort") return 0;
+  if (m.kind === "cancelled") return 2;
+  if (m.kind === "late") return m.level === "missing" ? 3 : 4;
   return 5;
 }
 
@@ -812,13 +814,13 @@ function renderViews() {
       tier: alertTier(m), delay: m.delay || 0,
       html: missChip(m, m.level === "missing" ? " acute" : ""),
     })),
-    ...rtList.map(s => ({ g: "Stemmer ikke med sanntid", tier: 0, delay: 0,
+    ...rtList.map(s => ({ g: "Stemmer ikke med sanntid", tier: 1, delay: 0,
       html: `<span class="rti${sel(s.id)}" data-id="${esc(s.id)}" title="${esc(s.summary)}">${badges(s.lines, 2)}<b>${esc(s.rtFlag.short)}</b><span class="rtt">${esc(s.rtFlag.text.replace(/^[^:]+:\s*/, ""))}</span>${rlLink(s)}</span>` })),
   ].sort((a, b) => a.tier - b.tier || b.delay - a.delay);
-  // Dempet: over DAMP_MAX varsler til sammen skjules de minst viktige. «Stemmer ikke med sanntid» (tier 0) skjules aldri.
+  // Dempet: over DAMP_MAX varsler til sammen skjules de minst viktige. «Ingen sanntid» og «Stemmer ikke med sanntid» (tier ≤ DAMP_KEEP_TIER) skjules aldri.
   let shownAlerts = alerts;
   if (damped && alerts.length > DAMP_MAX) {
-    const keep = Math.max(DAMP_MAX, alerts.filter(a => a.tier === 0).length);
+    const keep = Math.max(DAMP_MAX, alerts.filter(a => a.tier <= DAMP_KEEP_TIER).length);
     shownAlerts = alerts.slice(0, keep);
   }
   const dampedN = alerts.length - shownAlerts.length;

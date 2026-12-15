@@ -164,11 +164,12 @@ Den røde stripa varsler også om avganger som trolig burde hatt en avviksmeldin
 **Dempede varsler** (knappen «Varsler: alle / dempet» i toppfeltet, både Storskjerm og Arbeidsvisning):
 er det flere enn `DAMP_MAX` (10) varsler i den røde og lilla stripa til sammen, vises bare de 10 viktigste. Stripa viser «N dempet»,
 og i Arbeidsvisning kan man klikke på det for å se alle. Viktigst først (`alertTier` i `index.html`), og innen samme nivå størst forsinkelse:
-1. Stemmer ikke med sanntid (dempes aldri, men teller med i de 10)
-2. Innstilt avgang uten melding
-3. Ikke startet, over 20 min etter planen (Mangler avviksmelding)
-4. Ikke startet, 15–20 min (Følg opp med operatør)
-5. Forsinket underveis, ingen sanntid, rekker trolig ikke neste tur
+1. Ingen sanntid (dempes aldri, men teller med i de 10)
+2. Stemmer ikke med sanntid (dempes aldri, men teller med i de 10)
+3. Innstilt avgang uten melding
+4. Ikke startet, over 20 min etter planen (Mangler avviksmelding)
+5. Ikke startet, 15–20 min (Følg opp med operatør)
+6. Forsinket underveis, rekker trolig ikke neste tur
 
 Varslene sorteres også slik uten demping, så Storskjermens «maks 3 per linje» viser de viktigste. Valget huskes i nettleseren.
 `?varsler=dempet` i adressen (f.eks. `http://localhost:8000/?varsler=dempet`) demper alltid, nyttig for storskjermer.
