@@ -149,7 +149,7 @@
   #drawer .bh h4 { flex: 1; }
   #drawer .bh button { all: unset; cursor: pointer; width: 26px; height: 24px; text-align: center; border-radius: 5px; background: var(--line); font-size: 12px; }
   #drawer .bh button:disabled { opacity: .3; cursor: default; }
-  #drawer .rcalls.sec > div { grid-template-columns: 62px 62px 58px 1fr; }
+  #drawer .rcalls.sec > div { grid-template-columns: 62px 62px 72px 1fr; }
   #drawer .rcalls .o { opacity: .55; }
 
   /* ---- Avviksvisninger ---- */
@@ -357,7 +357,7 @@
   #drawer .rcalls { font-size: 14px; min-width: 0; }
   #drawer .rsplit > .rcalls + .rcalls { border-left: 1px solid var(--line); padding-left: 14px; margin-left: -4px; }
   #drawer .rcalls .cont { display: block; height: auto; margin-top: 4px; font-size: 12px; color: var(--blue); text-align: right; }
-  #drawer .rcalls > div { break-inside: avoid; display: grid; grid-template-columns: 42px 42px 50px 1fr; gap: 6px; align-items: center;
+  #drawer .rcalls > div { break-inside: avoid; display: grid; grid-template-columns: 42px 42px 72px 1fr; gap: 6px; align-items: center;
                           height: 22px; white-space: nowrap; font-variant-numeric: tabular-nums; }
   #drawer .rcalls .n { overflow: hidden; text-overflow: ellipsis; }
   #drawer .rcalls .hd { color: var(--muted); font-size: 12px; }
@@ -370,6 +370,7 @@
   #drawer .rcalls .here { display: block; height: auto; padding: 3px 8px; margin: 3px 0; border-radius: 5px; background: var(--bl-bg); color: var(--bl-txt); font-weight: 600;
                           white-space: normal; }
   #drawer .rcalls .rt0 { color: var(--muted); }
+  #drawer .rcalls .stale { color: var(--muted); text-decoration: line-through; }
   #drawer .lang { margin-top: 8px; }
   #drawer .rt + .rt { border-top: 1px solid var(--line); margin-top: 10px; padding-top: 10px; }
   #drawer .rt .flag { color: var(--red-txt); background: var(--red-chip); border-radius: 6px; padding: 6px 10px; margin-bottom: 8px; font-weight: 600; }
@@ -1071,6 +1072,19 @@ function delayClass(d) {
   if (d >= 3) return "y";
   return "g";
 }
+// Forventet tid som er passert uten at stoppet er passert: sanntiden henger etter.
+// Da er avviket minst tiden siden rutetiden (nå − rute). Gir null når forventet tid ikke er passert (med 2 min slingring).
+const STALE_GRACE_MIN = 2;
+function staleDev(aimed, real, rec, canc, now) {
+  if (rec || canc || !aimed || !real) return null;
+  if (now - Date.parse(real) < STALE_GRACE_MIN * 60000) return null;
+  return (now - Date.parse(aimed)) / 60000;
+}
+function staleCells(aimed, real, sd, t) {
+  return `<span class="stale" title="Forventet ${t(real)}, men den tiden er passert uten at bussen har vært her">${t(real)}</span>
+      <span class="d r" title="Minst så mye forsinket: forventet tid er passert">≥ ${fmtDev(sd)}</span>`;
+}
+const STALE_NOTE = "Overstreket tid = forventet tid er passert uten at bussen har vært der. Avviket «≥» er minst tiden siden rutetiden.";
 function fmtDev(d) {
   if (d == null) return "";
   const m = Math.round(d);
@@ -1097,15 +1111,19 @@ function liveCalls(rt, now) {
   if (rt.status === "notstarted") here = `<div class="here">▶ Ikke startet ennå – første stopp forventet ${t(rt.calls[0][2])}</div>`;
   else if (rt.status === "finished") here = `<div class="here">■ Ferdig kjørt – siste stopp ${t(rt.calls[rt.calls.length - 1][2])}</div>`;
   else if (rt.status === "cancelled") here = `<div class="here" style="background:var(--red-bg);color:var(--red-txt)">✕ Avgangen er innstilt</div>`;
+  let anyStale = false;
   const rows = rt.calls.map((c, k) => {
     const cls = [c[4] && "p", c[6] && "a", c[5] && "x"].filter(Boolean).join(" ");
-    const row = `<div class="${cls}"><span>${t(c[1])}</span><span class="${c[2] ? "" : "rt0"}">${t(c[2])}</span>
-      <span class="d ${delayClass(c[3])}">${c[5] ? "innst." : fmtDev(c[3])}</span><span class="n" title="${esc(c[0] || "?")}">${esc(c[0] || "?")}</span></div>`;
+    const sd = staleDev(c[1], c[2], c[4], c[5], now);
+    if (sd != null) anyStale = true;
+    const mid = sd != null ? staleCells(c[1], c[2], sd, t) : `<span class="${c[2] ? "" : "rt0"}">${t(c[2])}</span>
+      <span class="d ${delayClass(c[3])}">${c[5] ? "innst." : fmtDev(c[3])}</span>`;
+    const row = `<div class="${cls}"><span>${t(c[1])}</span>${mid}<span class="n" title="${esc(c[0] || "?")}">${esc(c[0] || "?")}</span></div>`;
     return row + (bp && k === bp.i ? `<div class="here">🚌 Her nå – mellom ${esc(bp.from || "?")} og ${esc(bp.to || "?")}</div>` : "");
   });
   const head = `<div class="hd"><span>Rute</span><span>Sanntid</span><span style="text-align:right">Avvik</span><span>Holdeplass</span></div>`;
   return `${rt.status === "running" ? "" : `<div class="rcalls">${here}</div>`}${splitCols("", head, rows)}
-    <p class="muted" style="font-size:12px;margin-top:4px">✓ = passert (faktisk tid). Ellers forventet tid. Posisjonen er beregnet ut fra stopp og tider, ikke GPS.</p>`;
+    <p class="muted" style="font-size:12px;margin-top:4px">✓ = passert (faktisk tid). Ellers forventet tid.${anyStale ? " " + STALE_NOTE : ""} Posisjonen er beregnet ut fra stopp og tider, ikke GPS.</p>`;
 }
 
 const FIELD_LABEL = {description: "Beskrivelse", detail: "Detaljer", advice: "Råd", periods: "Gyldighet", stops: "Holdeplasser",
@@ -1242,11 +1260,16 @@ function renderMissDrawer(el) {
     m.prev && ["Forrige tur", `${pv.line ? badge(pv.line) + " " : ""}mot ${esc(pv.to || "?")} · plan ${t(pv.aimedEnd)}, ventes ${t(pv.expectedEnd)}`],
     m.prev && ["Forrige tur-ID", esc(pv.ref)]]
     .filter(Boolean).map(([k, v]) => `<span>${k}</span><span>${v}</span>`).join("");
+  const nowD = new Date();
+  let anyStale = false;
   const rows = m.calls.map(c => {
     const [name, aimed, real, rec, canc] = c;
     const d = aimed && real ? (Date.parse(real) - Date.parse(aimed)) / 60000 : null;
-    return `<div class="${[rec && "p", canc && "x"].filter(Boolean).join(" ")}"><span>${t(aimed)}</span><span class="${real ? "" : "rt0"}">${t(real)}</span>
-      <span class="d ${delayClass(d)}">${canc ? "innst." : fmtDev(d)}</span><span class="n" title="${esc(name || "?")}">${esc(name || "?")}</span></div>`;
+    const sd = staleDev(aimed, real, rec, canc, nowD);
+    if (sd != null) anyStale = true;
+    const mid = sd != null ? staleCells(aimed, real, sd, t) : `<span class="${real ? "" : "rt0"}">${t(real)}</span>
+      <span class="d ${delayClass(d)}">${canc ? "innst." : fmtDev(d)}</span>`;
+    return `<div class="${[rec && "p", canc && "x"].filter(Boolean).join(" ")}"><span>${t(aimed)}</span>${mid}<span class="n" title="${esc(name || "?")}">${esc(name || "?")}</span></div>`;
   });
   const head = `<div class="hd"><span>Plan</span><span>${m.kind === "nort" ? "Sanntid" : "Forventet"}</span><span style="text-align:right">Avvik</span><span>Holdeplass</span></div>`;
   const box = (title, body) => `<section class="box">${title ? `<h4>${title}</h4>` : ""}${body}</section>`;
@@ -1259,7 +1282,8 @@ function renderMissDrawer(el) {
       ${m.rt ? (() => { MAP_W = Math.max(260, Math.floor(boxInnerWidth())); MAP_H = Math.round(Math.min(520, Math.max(230, MAP_W * 0.62)));
           const map = mapHtml([], m.rt.calls.map(c => [c[0], t(c[1]), c[7], c[8], false]), m.rt);
           return (map ? box("", map) : "") + box(`Stoppemønster: ${m.rt.total} stopp`, liveCalls(m.rt, new Date())); })()
-        : m.calls.length ? box(`Stoppemønster: ${m.calls.length} stopp`, splitCols("", head, rows)) : ""}
+        : m.calls.length ? box(`Stoppemønster: ${m.calls.length} stopp`, splitCols("", head, rows) +
+            (anyStale ? `<p class="muted" style="font-size:12px;margin-top:4px">${STALE_NOTE}</p>` : "")) : ""}
     </div></div>`;
 }
 

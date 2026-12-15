@@ -139,6 +139,9 @@ Arbeidsvisning alle, og der kan du klikke på dem), og som ⚠-merkelapp på rad
 
 For avganger med sanntid viser stoppemønsteret rutetid, faktisk tid (passerte stopp, ✓) eller forventet tid, og avviket:
 grønt når avgangen er i rute, gult fra 3 min, og rødt fra 5 min eller når den går for tidlig. Innstilte stopp er gjennomstreket.
+Er forventet tid passert (med 2 min slingring) uten at avgangen har vært på stoppet, henger sanntiden etter. Da er tiden overstreket,
+og avviket står som «≥ +17 min», altså minst tiden siden rutetiden, i stedet for det sanntiden sier (f.eks. +4 min).
+Gjelder både meldinger og varsler. Grensen er `STALE_GRACE_MIN` i `index.html`.
 Linjen «🚌 Her nå» står mellom sist passerte og neste stopp, og stoppemønsteret er åpent når avgangen kjører.
 På kartet vises bussen, og strekningen den har kjørt er mørkere blå. Posisjonen er **beregnet** ut fra stopp og tider, ikke GPS.
 Grensene endres øverst i `server.py` (`RT_CAUGHT_UP_MIN`, `RT_MISMATCH_MIN`, `RT_MISMATCH_SHARE`).
