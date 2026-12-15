@@ -214,6 +214,10 @@
   .infobtn { all: unset; display: none; cursor: pointer; font-size: 14px; color: var(--muted); background: #2f343e; border-radius: 8px; padding: 5px 12px; margin-right: 14px; white-space: nowrap; }
   .infobtn:hover { background: #3a404b; color: var(--text); }
   body.work .infobtn { display: inline-block; }
+  /* Tidsgrense for feltene (bare i Arbeidsvisning) */
+  .hzsel { display: none; align-items: center; gap: 6px; font-size: 14px; color: var(--muted); margin-right: 14px; white-space: nowrap; }
+  .hzsel select { background: #2f343e; color: var(--text); border: 0; border-radius: 8px; padding: 5px 8px; font: inherit; cursor: pointer; }
+  body.work .hzsel { display: flex; }
   #drawer .info section { margin-bottom: 14px; }
   #drawer .info h4 { margin-bottom: 6px; }
   #drawer .info p { margin: 0 0 6px; line-height: 1.4; }
@@ -343,6 +347,8 @@
     <span class="hpill up" id="upPill">–</span>
     <div class="spacer"></div>
     <button class="infobtn" data-info title="Hva varslene i den røde stripa fanger opp – og ikke">ⓘ Om varslene</button>
+    <label class="hzsel" title="Tidsgrense for Sist opprettet, Avsluttes snarest og Starter snarest (bare Arbeidsvisning)">Tidsgrense
+      <select id="hzSel"><option value="6">6 t</option><option value="12">12 t</option><option value="24">24 t</option><option value="48">48 t</option><option value="0">Ingen grense</option></select></label>
     <div class="toggle" id="toggle"><button data-mode="big">Storskjerm</button><button data-mode="work">Arbeidsvisning</button></div>
     <div class="updated" id="updated">Henter data …</div>
     <div class="clock" id="clock">--:--</div>
@@ -353,8 +359,8 @@
     <section class="rtbar" id="rtBar" style="display:none"></section>
     <section class="rtbar ntbar" id="ntBar" style="display:none"></section>
     <section class="grid">
-      <div class="panel" style="--accent:var(--purple)"><h2>Sist opprettet <span class="hint">nyeste først</span><span class="nav" id="nvNew"></span></h2><div class="list" id="vNew"></div><div class="total" id="tNew"></div></div>
-      <div class="panel" style="--accent:var(--orange)"><h2><span id="endTitle">Ender snarest</span> <span class="hint">pågående</span><span class="nav" id="nvEnd"></span></h2><div class="list" id="vEnd"></div><div class="total" id="tEnd"></div></div>
+      <div class="panel" style="--accent:var(--purple)"><h2><span id="newTitle">Sist opprettet</span> <span class="hint">nyeste først</span><span class="nav" id="nvNew"></span></h2><div class="list" id="vNew"></div><div class="total" id="tNew"></div></div>
+      <div class="panel" style="--accent:var(--orange)"><h2><span id="endTitle">Avsluttes snarest</span> <span class="hint">pågående</span><span class="nav" id="nvEnd"></span></h2><div class="list" id="vEnd"></div><div class="total" id="tEnd"></div></div>
       <div class="panel" style="--accent:var(--blue)"><h2><span id="startTitle">Starter snarest</span> <span class="hint">kommende</span><span class="nav" id="nvStart"></span></h2><div class="list" id="vStart"></div><div class="total" id="tStart"></div></div>
       <!-- Skjules med SHOW_WIDE_NONE = false -->
       <div class="panel" id="pWide" style="--accent:var(--yellow)"><h2>Vises på flest holdeplasser <span class="hint" id="wideHint"></span><span class="nav" id="nvWide"></span></h2><div class="list" id="vWide"></div><div class="total" id="tWide"></div></div>
@@ -384,7 +390,8 @@ const CB_GLOW_MS = 2 * 60 * 1000; // Storskjerm: nye Connect Bus-meldinger via A
 const ROWS = SHOW_CARDS ? 3 : 5; // antall meldinger per felt (færre når boksene vises)
 const WIDE_SHARE = 2 / 3;     // "Vises på flest holdeplasser": minst denne andelen av linjens stopp
 const OLD_DAYS = 7;           // pågående meldinger eldre enn dette får rød merkelapp
-const HORIZON_HOURS = 12;     // «Ender snarest» / «Starter snarest»: bare meldinger som slutter / starter innen så mange timer (0 = alle)
+const HORIZON_HOURS = 12;     // Storskjerm: «Sist opprettet» = opprettet siste så mange timer, «Avsluttes / Starter snarest» = slutter / starter innen så mange timer (0 = alle)
+                              // Arbeidsvisning: velges i «Tidsgrense» øverst (huskes per nettleser, standard HORIZON_HOURS)
 
 const TZ = "Europe/Oslo";
 const WORK_HASH = "#arbeidsvisning";
@@ -394,6 +401,8 @@ const pages = {};                 // panel-id -> side (Arbeidsvisning)
 const shown = {};                 // panel-id -> alle meldinger i feltet
 let byId = {};                    // saksnummer -> melding
 let selectedId = null;            // åpen melding i detaljpanelet
+let workHorizon = (() => { const v = localStorage.getItem("workHorizon"); return v !== null && !isNaN(+v) ? +v : HORIZON_HOURS; })();
+const horizonHours = () => work ? workHorizon : HORIZON_HOURS;
 
 function setMode() {
   work = location.hash === WORK_HASH;
@@ -404,6 +413,17 @@ function setMode() {
   if (data) { renderViews(); requestAnimationFrame(() => trimLists()); }
 }
 addEventListener("hashchange", setMode);
+{
+  const sel = document.getElementById("hzSel");
+  if (![...sel.options].some(o => +o.value === workHorizon)) sel.add(new Option(`${workHorizon} t`, workHorizon), sel.options[sel.options.length - 1]);
+  sel.value = String(workHorizon);
+  sel.addEventListener("change", () => {
+    workHorizon = +sel.value;
+    try { localStorage.setItem("workHorizon", workHorizon); } catch (e) {}
+    for (const k in pages) pages[k] = 0;
+    if (data) { renderViews(); requestAnimationFrame(() => trimLists()); }
+  });
+}
 document.getElementById("toggle").addEventListener("click", e => {
   const m = e.target.dataset?.mode;
   if (!m) return;
@@ -731,12 +751,17 @@ function renderViews() {
   document.getElementById("actPill").textContent = `${active.length} pågående`;
   document.getElementById("upPill").textContent = `${upcoming.length} kommende`;
 
-  // Sist opprettet
-  fill("vNew", [...all].sort(byCreatedDesc), (s, now) =>
-    `${statusTag(s, now)}<span class="hi">${createdText(s, now)}</span><span class="right muted">${periodText(toDate(s.start), toDate(s.end), now)}</span>`,
-    "Ingen meldinger.");
-
   const now = new Date(), today = dayKey(now);
+  // Tidsgrense: Storskjerm = HORIZON_HOURS, Arbeidsvisning = valgt i «Tidsgrense» (0 = ingen)
+  const H = horizonHours();
+  const hz = H > 0 ? ` (neste ${H} timer)` : "";
+
+  // Sist opprettet: opprettet de siste H timene, uansett når meldingen starter eller slutter
+  const since = H > 0 ? now.getTime() - H * 3600000 : -Infinity;
+  document.getElementById("newTitle").textContent = "Sist opprettet" + (H > 0 ? ` (siste ${H} timer)` : "");
+  fill("vNew", all.filter(s => H <= 0 || (s.created && t(s.created) >= since)).sort(byCreatedDesc), (s, now) =>
+    `${statusTag(s, now)}<span class="hi">${createdText(s, now)}</span><span class="right muted">${periodText(toDate(s.start), toDate(s.end), now)}</span>`,
+    H > 0 ? `Ingen meldinger opprettet de siste ${H} timene.` : "Ingen meldinger.");
   total("tNew", "Opprettet i dag:", all.filter(s => s.created && dayKey(new Date(s.created)) === today).length);
 
   // Vises på flest: pågående som dekker minst WIDE_SHARE av linjen, flest stopp først
@@ -754,27 +779,26 @@ function renderViews() {
     `${statusTag(s, now)}<span>${periodText(toDate(s.start), toDate(s.end), now)}</span><span class="right muted">${createdText(s, now)}</span>`,
     "Alle meldinger vises på minst én holdeplass.");
 
-  // Ender snarest
-  // Grense: bare det som slutter / starter innen HORIZON_HOURS (langvarige og fjerne meldinger er ikke operative nå)
-  const horizon = HORIZON_HOURS > 0 ? now.getTime() + HORIZON_HOURS * 3600000 : Infinity;
-  const hz = HORIZON_HOURS > 0 ? ` (neste ${HORIZON_HOURS} timer)` : "";
-  document.getElementById("endTitle").textContent = "Ender snarest" + hz;
+  // Avsluttes snarest
+  // Grense: bare det som slutter / starter innen H timer (langvarige og fjerne meldinger er ikke operative nå)
+  const horizon = H > 0 ? now.getTime() + H * 3600000 : Infinity;
+  document.getElementById("endTitle").textContent = "Avsluttes snarest" + hz;
   document.getElementById("startTitle").textContent = "Starter snarest" + hz;
   const ending = active.filter(s => s.end && t(s.end) <= horizon).sort((a, b) => t(a.end) - t(b.end));
   fill("vEnd", ending, (s, now) => {
     const st = toDate(s.start), en = toDate(s.end);
     const bar = st ? `<span class="pb"><div style="width:${Math.round(100 * Math.max(0, Math.min(1, (en - now) / (en - st))))}%"></div></span>` : "";
     return `<span>${periodText(st, en, now)}</span>${bar}<span class="hi right">${duration(en - now)} igjen</span>`;
-  }, HORIZON_HOURS > 0 ? `Ingen pågående meldinger slutter de neste ${HORIZON_HOURS} timene.` : "Ingen pågående meldinger med sluttid.");
-  total("tEnd", "Ender i dag:", ending.filter(s => dayKey(new Date(s.end)) === today).length);
+  }, H > 0 ? `Ingen pågående meldinger avsluttes de neste ${H} timene.` : "Ingen pågående meldinger med sluttid.");
+  total("tEnd", "Avsluttes i dag:", ending.filter(s => dayKey(new Date(s.end)) === today).length);
 
   // Starter snarest
   const starting = upcoming.filter(s => s.start && t(s.start) <= horizon).sort((a, b) => t(a.start) - t(b.start));
   fill("vStart", starting, (s, now) => {
     const st = toDate(s.start), en = toDate(s.end);
     return `<span>${periodText(st, en, now)}</span><span class="hi right">om ${duration(st - now)}</span>`;
-  }, HORIZON_HOURS > 0 ? `Ingen meldinger starter de neste ${HORIZON_HOURS} timene.` : "Ingen kommende meldinger.");
-  total("tStart", "Totalt", starting.length);
+  }, H > 0 ? `Ingen meldinger starter de neste ${H} timene.` : "Ingen kommende meldinger.");
+  total("tStart", "Totalt:", starting.length);
 
   // Teller nederst: Connect Bus-meldinger via API opprettet i dag (også avsluttede, så lenge Entur har dem)
   const cbDay = dayKey(new Date());

@@ -70,13 +70,17 @@ Disse slås sammen til én rad med alle linjemerkene og «N meldinger», og tota
 I detaljpanelet vises det som er likt én gang, og under «Meldingene i saken» står det som er ulikt for hver melding.
 
 Øverst ligger tre felt. I Storskjerm viser de så mange meldinger som får plass:
-- **Sist opprettet**: pågående og kommende, nyeste først (opprettelsestid fra Entur).
-- **Ender snarest (neste 12 timer)**: pågående meldinger som slutter innen 12 timer, den som slutter først øverst.
+- **Sist opprettet (siste 12 timer)**: pågående og kommende meldinger opprettet de siste 12 timene, nyeste først
+  (opprettelsestid fra Entur), uansett når de starter eller slutter.
+- **Avsluttes snarest (neste 12 timer)**: pågående meldinger som slutter innen 12 timer, den som slutter først øverst.
 - **Starter snarest (neste 12 timer)**: kommende meldinger som starter innen 12 timer, den som starter først øverst.
 
-Langvarige meldinger og meldinger som starter langt fram, er ikke operative nå og vises derfor ikke i de to feltene
-(de dukker opp når de kommer innenfor 12 timer). «Sist opprettet» og tallene øverst viser fortsatt alle.
-Grensen er `HORIZON_HOURS` i `index.html` (0 = vis alle).
+Langvarige meldinger og meldinger som starter langt fram, er ikke operative nå og vises derfor ikke i «Avsluttes snarest» og
+«Starter snarest» (de dukker opp når de kommer innenfor 12 timer). Tallene øverst («pågående», «kommende») viser fortsatt alle.
+
+Grensen på 12 timer gjelder alltid i Storskjerm (`HORIZON_HOURS` i `index.html`, 0 = ingen grense).
+I Arbeidsvisning velger du grensen selv i **Tidsgrense** øverst: 6, 12, 24 eller 48 timer, eller «Ingen grense».
+Valget huskes per nettleser, og standard er `HORIZON_HOURS`.
 
 Under dem, over hele bredden, ligger **I rute**: % i rute siste time for T-bane, trikk, bybuss, regionbuss og båt.
 Med `SIXTH_PANEL = "saker"` står **Flest saker nå** der i stedet (de 5 linjene og holdeplassene med flest pågående saker).
@@ -88,7 +92,7 @@ Disse to feltene er skjult. Sett `SHOW_WIDE_NONE = true` for å få dem tilbake,
 Helt til høyre på hver melding står RuterLogg-nummeret, for eksempel **RL 78889** for `RUT:SituationNumber:2026-78889-1`.
 Sammenslåtte saker viser sakens felles nummer. Meldinger uten slikt nummer (for eksempel `SM-…`) får ikke noe RL-nummer.
 
-Nederst i hvert felt står totalen: «Opprettet i dag» for Sist opprettet, «Ender i dag» for Ender snarest, og «Totalt» for de andre.
+Nederst i hvert felt står totalen: «Opprettet i dag» for Sist opprettet (alle opprettet i dag, også de utenfor grensen), «Avsluttes i dag» for Avsluttes snarest, og «Totalt» for de andre.
 
 Pågående meldinger uten sluttid som har vært aktive i over 7 dager får rød merkelapp.
 
@@ -166,6 +170,7 @@ Siden starter alltid i **Storskjerm** (laget for 1920×1080, men strekkes så de
 Bytt med bryteren øverst til høyre, eller åpne **http://localhost:8000/#arbeidsvisning** direkte (fint som bokmerke på laptop).
 
 I **Arbeidsvisning**:
+- velger du tidsgrensen for de tre feltene øverst i **Tidsgrense** (se «Visningen»)
 - tilpasser siden seg skjermstørrelsen. På bred skjerm (tre kolonner) fyller den vinduet: «I rute» ligger nederst, og feltene viser så mange meldinger per side som får plass. På smalere skjerm kan siden rulles, og det vises 5 per side.
 - blar du side for side i hvert felt med ▲ ▼
 - åpner **ⓘ Om varslene** (øverst) en forklaring av hva varslene fanger opp og ikke
@@ -200,4 +205,5 @@ Siden oppdateres fortsatt hvert 30. sekund, og den åpne meldingen og sidene du 
 - `UNSURE = ["metro", "water"]`: transportmidler med usikre sanntidsdata (vises stiplet og svakere).
 - `WIDE_SHARE = 2 / 3`: terskelen for «Vises på flest holdeplasser».
 - `OLD_DAYS = 7`: når en melding uten sluttid regnes som gammel.
-- `HORIZON_HOURS = 12`: «Ender snarest» og «Starter snarest» viser bare meldinger innen så mange timer (0 = alle).
+- `HORIZON_HOURS = 12`: grensen i Storskjerm, og standard i Arbeidsvisning. «Sist opprettet» viser meldinger opprettet de siste
+  så mange timene, «Avsluttes snarest» og «Starter snarest» meldinger som slutter / starter innen så mange timer (0 = alle).
