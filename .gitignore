@@ -3,3 +3,5 @@ __pycache__/
 .env
 # skisser og inspirasjonsbilder trengs ikke for å kjøre siden
 *.png
+
+veileder/_video_tmp/

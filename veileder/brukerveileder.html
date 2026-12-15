@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="no">
+<head>
+<meta charset="utf-8">
+<title>Brukerveileder – Trafikkstatus og avviksmeldinger</title>
+<style>
+  @page { size: A4; }
+  * { box-sizing: border-box; }
+  body { font-family: "Segoe UI", Roboto, Arial, sans-serif; color: #1c1f26; font-size: 10.5pt; line-height: 1.5; margin: 0; }
+  h1 { font-size: 26pt; margin: 0 0 6px; line-height: 1.15; }
+  h2 { font-size: 16pt; margin: 0 0 8px; padding-bottom: 4px; border-bottom: 3px solid #e60000; break-after: avoid; }
+  h3 { font-size: 12pt; margin: 16px 0 4px; break-after: avoid; }
+  p { margin: 0 0 8px; }
+  ul, ol { margin: 0 0 8px; padding-left: 20px; }
+  li { margin-bottom: 3px; }
+  section { break-before: page; }
+  section.cont { break-before: auto; margin-top: 18px; }
+  figure { margin: 8px 0 12px; break-inside: avoid; }
+  figure img { width: 100%; border-radius: 6px; border: 1px solid #c9ced6; display: block; }
+  figure.half img { width: 62%; margin: 0 auto; }
+  figure.narrow img { width: 48%; margin: 0 auto; }
+  figcaption { font-size: 9pt; color: #5f6773; margin-top: 4px; text-align: center; }
+  .cover { height: 250mm; display: flex; flex-direction: column; justify-content: center; }
+  .cover .sub { font-size: 14pt; color: #444c59; margin-bottom: 18px; }
+  .cover img { width: 100%; border-radius: 8px; border: 1px solid #c9ced6; margin: 14px 0; }
+  .cover .meta { color: #5f6773; font-size: 10pt; }
+  .box { border-radius: 8px; padding: 10px 14px; margin: 10px 0 12px; break-inside: avoid; }
+  .box.warn { background: #fdecea; border: 2px solid #d9776d; }
+  .box.info { background: #e8f1fd; border: 2px solid #8db8ee; }
+  .box.tip { background: #eef8f1; border: 2px solid #8fcca5; }
+  .box h4 { margin: 0 0 4px; font-size: 11pt; }
+  .n { display: inline-block; width: 20px; height: 20px; border-radius: 50%; background: #ffcc00; color: #111; font-weight: 700;
+       text-align: center; line-height: 20px; font-size: 9.5pt; margin-right: 4px; }
+  table.leg { border-collapse: collapse; width: 100%; margin: 4px 0 10px; break-inside: avoid; }
+  table.leg td { vertical-align: top; padding: 4px 6px; border-bottom: 1px solid #e2e6ec; }
+  table.leg td:first-child { width: 30px; }
+  table.data { border-collapse: collapse; width: 100%; margin: 6px 0 12px; font-size: 9.5pt; break-inside: avoid; }
+  table.data th, table.data td { border: 1px solid #d6dae1; padding: 5px 7px; text-align: left; vertical-align: top; }
+  table.data th { background: #eef0f3; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; align-items: start; }
+  .tag { display: inline-block; font-size: 8pt; font-weight: 700; padding: 0 6px; border-radius: 6px; letter-spacing: .3px; }
+  .t-red { background: #a3241d; color: #fff; } .t-yel { background: #4a3a17; color: #ffe3a8; } .t-pu { background: #4a2f70; color: #e6d8ff; }
+  .t-api { background: #f2c84b; color: #2a2200; }
+  .toc { columns: 2; column-gap: 24px; }
+  .toc li { break-inside: avoid; }
+  .muted { color: #5f6773; }
+  kbd { background: #eef0f3; border: 1px solid #c9ced6; border-radius: 4px; padding: 0 4px; font-size: 9pt; }
+</style>
+</head>
+<body>
+
+<div class="cover">
+  <h1>Trafikkstatus og avviksmeldinger</h1>
+  <div class="sub">Brukerveileder for dashbordet – for driftsoperatører og andre som vil vite hva skjermen viser</div>
+  <img src="bilder/storskjerm.png" alt="Dashbordet på storskjerm">
+  <div class="meta">Alle skjermbilder i veilederen bruker <b>eksempeldata</b>. Linjene, holdeplassene og typene hendelser er ekte,
+    men tidene, forsinkelsene og RL-numrene er oppdiktet. Dette er ikke et bilde av en ekte driftssituasjon.<br>
+    Det finnes også en kort video som klikker seg gjennom Arbeidsvisning: <b>Brukerveileder-video.webm</b> i samme mappe.</div>
+</div>
+
+<section>
+  <h2>Innhold</h2>
+  <ol class="toc">
+    <li>Hvor dataene kommer fra – les dette først</li>
+    <li>To visninger: Storskjerm og Arbeidsvisning</li>
+    <li>Storskjerm – oversikt</li>
+    <li>Toppen: tall, klokke og oppdatert</li>
+    <li>Den røde stripa: varsler</li>
+    <li>Den lilla stripa: rekker trolig ikke neste tur</li>
+    <li>De tre feltene med avviksmeldinger</li>
+    <li>En melding – hva betyr alt på raden?</li>
+    <li>I rute</li>
+    <li>Connect Bus og API-meldinger</li>
+    <li>Arbeidsvisning – oversikt</li>
+    <li>Detaljpanelet for en melding</li>
+    <li>Detaljpanelet for et varsel</li>
+    <li>Turene bak «I rute»</li>
+    <li>Tidsgrense, tema, tilbakemelding og Om varslene</li>
+    <li>Begrensninger – dette ser ikke dashbordet</li>
+    <li>Ordliste</li>
+  </ol>
+
+  <section class="cont">
+  <h2>1. Hvor dataene kommer fra – les dette først</h2>
+  <p>Dashbordet viser bare <b>åpne data fra Entur</b>, den nasjonale tjenesten som samler rutetider og sanntid for all kollektivtrafikk i Norge.
+    Det henter nye data <b>hvert minutt</b>, og siden oppdaterer seg selv hvert 30. sekund.</p>
+  <table class="data">
+    <tr><th>Hva</th><th>Kilde hos Entur</th><th>Brukes til</th></tr>
+    <tr><td>Avviksmeldinger</td><td>SIRI-SX (situasjonsmeldinger)</td><td>Meldingene i feltene og detaljpanelet. Dette er de samme meldingene som kundene ser i app, på nett og på holdeplass.</td></tr>
+    <tr><td>Sanntid</td><td>SIRI-ET (forventede og faktiske tider)</td><td>«I rute», forsinkelser, stoppemønster med sanntid, beregnet bussposisjon, og de fleste varslene.</td></tr>
+    <tr><td>Rutetider og stopp</td><td>JourneyPlanner</td><td>Stoppemønster for en avgang, og å finne avganger som ikke har sanntid.</td></tr>
+    <tr><td>Linjer og farger</td><td>Enturs linjeregister</td><td>Linjemerkene (rød = bybuss, grønn = regionbuss).</td></tr>
+    <tr><td>Kart</td><td>Kartverket (grå kart)</td><td>Bakgrunnskartet i detaljpanelet.</td></tr>
+  </table>
+  <div class="box warn">
+    <h4>⚠ Dashbordet er ikke koblet til RuterLogg eller andre interne verktøy</h4>
+    <p>Ingenting hentes fra RuterLogg, driftssentralens systemer eller operatørenes systemer. Meldingene lages i Ruters egne verktøy,
+      sendes til Entur, og dashbordet leser Enturs offentlige kopi. Det betyr:</p>
+    <ul>
+      <li>Det kan ta litt tid før en ny eller endret melding vises her.</li>
+      <li>Saker i RuterLogg som ikke er publisert som avviksmelding, vises ikke.</li>
+      <li>RL-nummeret på en melding er bare <i>lest ut av saksnummeret</i>. Lenken åpner saken i RuterLogg, men dashbordet vet ikke hva som står der.</li>
+      <li>Sanntiden kan være feil, mangle eller komme sent, for eksempel når en buss ikke er logget på riktig vognløp.</li>
+    </ul>
+    <p><b>Varslene er tips, ikke fasit. Sjekk alltid i interne verktøy (RuterLogg, driftssystemer, kontakt med operatør) før du handler.</b></p>
+  </div>
+  </section>
+</section>
+
+<section>
+  <h2>2. To visninger: Storskjerm og Arbeidsvisning</h2>
+  <div class="two">
+    <div>
+      <h3>Storskjerm</h3>
+      <ul>
+        <li>Laget for en stor skjerm på veggen (1920×1080), fyller hele skjermen og blar ikke.</li>
+        <li>Viser så mange meldinger som får plass.</li>
+        <li>Alltid mørkt tema og fast tidsgrense på 12 timer.</li>
+        <li>Musepekeren skjules etter 3 sekunder uten bevegelse.</li>
+      </ul>
+    </div>
+    <div>
+      <h3>Arbeidsvisning</h3>
+      <ul>
+        <li>For din egen PC. Tilpasser seg skjermen.</li>
+        <li>Klikk på meldinger og varsler for å se detaljer, kart og stoppemønster.</li>
+        <li>Bla side for side i feltene med ▲ ▼.</li>
+        <li>Velg tidsgrense selv, og lyst eller mørkt tema.</li>
+      </ul>
+    </div>
+  </div>
+  <p>Bytt med bryteren <b>Storskjerm | Arbeidsvisning</b> øverst til høyre. Du kan også legge til <kbd>#arbeidsvisning</kbd> bak adressen
+    og lagre det som bokmerke. Siden starter ellers alltid i Storskjerm.</p>
+
+  <section class="cont">
+  <h2>3. Storskjerm – oversikt</h2>
+  <figure><img src="bilder/storskjerm-merket.png" alt=""><figcaption>Storskjerm med eksempeldata. Tallene forklares under.</figcaption></figure>
+  <table class="leg">
+    <tr><td><span class="n">1</span></td><td><b>Tallene øverst</b>: hvor mange pågående og kommende meldinger det er innen tidsgrensen.</td></tr>
+    <tr><td><span class="n">2</span></td><td><b>Den røde stripa</b>: avganger som trolig mangler avviksmelding, og meldinger som ikke stemmer med sanntid. Vises bare når det er noe.</td></tr>
+    <tr><td><span class="n">3</span></td><td><b>Den lilla stripa</b>: en buss rekker trolig ikke neste tur.</td></tr>
+    <tr><td><span class="n">4</span></td><td><b>Sist opprettet</b>: meldinger opprettet de siste 12 timene, nyeste først.</td></tr>
+    <tr><td><span class="n">5</span></td><td><b>Avsluttes snarest</b>: pågående meldinger som slutter de neste 12 timene.</td></tr>
+    <tr><td><span class="n">6</span></td><td><b>Starter snarest</b>: kommende meldinger som starter de neste 12 timene.</td></tr>
+    <tr><td><span class="n">7</span></td><td><b>I rute</b>: hvor stor andel av avgangene som var i rute den siste timen, per driftsart.</td></tr>
+    <tr><td><span class="n">8</span></td><td><b>Bryteren</b> mellom Storskjerm og Arbeidsvisning.</td></tr>
+    <tr><td><span class="n">9</span></td><td><b>Oppdatert</b>: når dataene sist ble hentet. Blir oransje hvis det er over 5 minutter siden.</td></tr>
+    <tr><td><span class="n">10</span></td><td><b>API i dag</b>: hvor mange Connect Bus-meldinger som er laget automatisk i dag.</td></tr>
+  </table>
+  </section>
+</section>
+
+<section>
+  <h2>4. Toppen: tall, klokke og oppdatert</h2>
+  <figure><img src="bilder/topp.png" alt=""></figure>
+  <ul>
+    <li><b>«6 pågående (12 t)»</b>: meldinger som gjelder nå og avsluttes de neste 12 timene. Langvarige meldinger (for eksempel omkjøring i flere uker) er ikke med i tallet.</li>
+    <li><b>«5 kommende (12 t)»</b>: meldinger som starter de neste 12 timene.</li>
+    <li>Tallene er de samme som i feltene «Avsluttes snarest» og «Starter snarest». Velger du «Ingen grense» i Arbeidsvisning, vises alle.</li>
+    <li><b>Oppdatert 13:15</b> viser når serveren sist fikk data fra Entur. Står det en gammel tid i oransje, er det noe galt med hentingen, og alt på skjermen kan være utdatert.</li>
+  </ul>
+
+  <section class="cont">
+  <h2>5. Den røde stripa: varsler</h2>
+  <p>Stripa dukker opp bare når noe ikke stemmer. Den sjekker hvert minutt sanntid mot avviksmeldingene, og leter etter
+    avganger som trolig burde hatt en melding. På Storskjerm vises maks 3 varsler per rad, og i Arbeidsvisning vises alle.</p>
+  <figure><img src="bilder/rodstripe.png" alt=""><figcaption>Den røde stripa med eksempler på alle typene varsel.</figcaption></figure>
+  <h3>Radene i stripa</h3>
+  <table class="data">
+    <tr><th style="width:30%">Rad</th><th>Betyr</th></tr>
+    <tr><td><span class="tag t-red">MANGLER AVVIKSMELDING</span></td><td>Avgangen har et tydelig problem og ingen avviksmelding. Mørkere rød og øverst. Det bør trolig opprettes en melding.</td></tr>
+    <tr><td><span class="tag t-yel">FØLG OPP MED OPERATØR</span></td><td>Noe ser feil ut, men det er fortsatt tidlig (under 20 min etter planlagt avgang). Sjekk med operatør hva som skjer.</td></tr>
+    <tr><td><span class="tag t-red">STEMMER IKKE MED SANNTID</span></td><td>Det finnes en melding, men den passer ikke med sanntiden. Meldingen bør kanskje endres eller avsluttes.</td></tr>
+  </table>
+  </section>
+</section>
+
+<section>
+  <h3>Avganger som trolig mangler avviksmelding</h3>
+  <table class="data">
+    <tr><th style="width:24%">Type</th><th>Når varsles det?</th><th style="width:30%">Eksempel fra bildet</th></tr>
+    <tr><td><b>Forsinket til start</b></td><td>Avgangen har ikke gått fra første stopp, planlagt avgang er passert med minst 10 min, og avgangen har ikke fått ny tid (eller den nye tiden er også passert). Har den fått en ny tid som ikke er passert, varsles det bare når den nye tiden er 20 min eller mer etter planen.</td><td>25 kl. 13:02 fra Haugerud T · +14 min, ingen ny tid</td></tr>
+    <tr><td><b>Forsinket underveis</b></td><td>Avgangen har startet og er minst 20 min forsinket ved neste stopp.</td><td>515 kl. 12:30 fra Oslo bussterminal · +24 min underveis</td></tr>
+    <tr><td><b>Innstilt</b></td><td>Avgangen er innstilt i sanntid. Varsles fra 60 min før planlagt avgang.</td><td>31 kl. 13:32 fra Tonsenhagen · innstilt</td></tr>
+    <tr><td><b>Ingen sanntid</b></td><td>Planlagt avgang er passert med 10 min, men avgangen har ingen sanntid, på en linje som ellers sender sanntid. Enten kjører ikke bussen, eller så er den ikke logget på vognløpet.</td><td>365 kl. 12:51 fra Sørumsand stasjon · ingen sanntid</td></tr>
+  </table>
+  <p>Fram til 20 min etter planlagt avgang står varselet under <b>Følg opp med operatør</b>. Deretter flyttes det til <b>Mangler avviksmelding</b>.
+    Innstilte avganger og forsinkelser underveis står alltid som «Mangler avviksmelding».</p>
+  <p>Varselet forsvinner av seg selv når avgangen starter, får sanntid, får en avviksmelding, eller er ferdig etter planen.
+    En melding teller når den gjelder avgangen, eller når den er aktiv og gjelder hele linjen. En melding på bare enkelte holdeplasser teller ikke.</p>
+
+  <h3>Meldinger som ikke stemmer med sanntid</h3>
+  <p>Gjelder meldinger om én bestemt avgang, for eksempel «Avgangen er ca. 10 minutter forsinket». Dashbordet leser forsinkelsen ut av
+    teksten og sammenligner med sanntid.</p>
+  <table class="data">
+    <tr><th style="width:24%">Merke</th><th>Betyr</th></tr>
+    <tr><td><b>Stemmer ikke</b></td><td>Forsinkelsen avviker minst 5 min og minst 40 % fra det meldingen sier. I eksempelet sier meldingen ca. 10 min, mens sanntid viser 17 min.</td></tr>
+    <tr><td><b>Kjørt inn</b></td><td>Meldingen sier forsinket, men avgangen er nå under 3 min forsinket.</td></tr>
+    <tr><td><b>Ferdig kjørt</b></td><td>Avgangen har kjørt siste stopp, men meldingen er fortsatt aktiv.</td></tr>
+    <tr><td><b>Kansellert</b></td><td>Avgangen er innstilt, men meldingen sier bare forsinket.</td></tr>
+    <tr><td><b>Kjører likevel</b></td><td>Meldingen sier innstilt, men avgangen har passert stopp.</td></tr>
+  </table>
+  <p>«Stemmer ikke» og «Kjørt inn» sjekkes først når avgangen har passert minst ett stopp. Før start er sanntiden som regel bare rutetiden.</p>
+  <div class="box tip"><h4>Hva gjør jeg med et varsel?</h4>
+    <p>Klikk på varselet i Arbeidsvisning for å se hvorfor det kom, med kjøretøy, tur-ID og stoppemønster. Sjekk saken i interne verktøy og med operatør
+      før du oppretter, endrer eller avslutter en melding.</p></div>
+</section>
+
+<section>
+  <h2>6. Den lilla stripa: rekker trolig ikke neste tur</h2>
+  <figure><img src="bilder/lillastripe.png" alt=""></figure>
+  <p>Når en buss er logget på, står kjøretøyet også på turene det skal kjøre etterpå (ca. 30 min fram). Ventes bussen fram til siste stopp
+    minst 20 min etter at neste tur skal gå, varsles neste tur.</p>
+  <p>I eksempelet er linje 23 forsinket mot Lysakerlokket og ventes fram 13:54. Samme buss skal kjøre neste tur fra Lysakerlokket
+    kl. 13:34, 20 min før bussen er der. Den nåværende turen har en melding, men neste tur har ingen.</p>
+  <figure class="half"><img src="bilder/detalj-neste-tur-panel.png" alt=""><figcaption>Klikk på varselet i Arbeidsvisning: nåværende tur i blått med beregnet bussposisjon, neste tur lilla og stiplet.</figcaption></figure>
+  <ul>
+    <li>Ses bare når bussen er logget på. Bytter operatøren buss, vises det først når den nye bussen logger på.</li>
+    <li>Ruter legger ikke ut planlagte vognløp til Entur, så dette bygger bare på kjøretøyet som er logget på nå.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>7. De tre feltene med avviksmeldinger</h2>
+  <div class="two">
+    <figure><img src="bilder/felt-sist-opprettet.png" alt=""></figure>
+    <div>
+      <h3>Sist opprettet (siste 12 timer)</h3>
+      <p>Alle meldinger opprettet de siste 12 timene, nyeste først. Uansett når de starter eller slutter.</p>
+      <h3>Avsluttes snarest (neste 12 timer)</h3>
+      <p>Pågående meldinger som slutter de neste 12 timene, den som slutter først øverst. Den oransje stolpen viser hvor mye av perioden som er igjen.</p>
+      <h3>Starter snarest (neste 12 timer)</h3>
+      <p>Kommende meldinger som starter de neste 12 timene, den som starter først øverst.</p>
+      <p class="muted">Langvarige meldinger og meldinger som starter langt fram, er ikke operative nå. De dukker opp når de kommer innenfor 12 timer.</p>
+    </div>
+  </div>
+  <p><b>Nederst i hvert felt</b> står totalen for i dag, fram til midnatt: «Opprettet i dag», «Avsluttes i dag» og «Starter i dag».
+    Med tidsgrensen på 12 timer kan totalen derfor være litt annerledes enn antallet i feltet.</p>
+  <p><b>Saker med flere meldinger:</b> Ruter lager ofte én sak som Entur sender som flere meldinger, én per linje. Disse slås sammen til én rad
+    med alle linjemerkene og «N meldinger».</p>
+
+  <section class="cont">
+  <h2>8. En melding – hva betyr alt på raden?</h2>
+  <figure class="half"><img src="bilder/melding-rad.png" alt=""></figure>
+  <table class="leg">
+    <tr><td><span class="n">1</span></td><td><b>Linjemerke</b> i linjens farge. Rød = bybuss, grønn = regionbuss.</td></tr>
+    <tr><td><span class="n">2</span></td><td><b>Overskriften</b> på meldingen, slik kunden ser den.</td></tr>
+    <tr><td><span class="n">3</span></td><td><b>⚠-merke</b>: meldingen stemmer ikke med sanntid (se den røde stripa).</td></tr>
+    <tr><td><span class="n">4</span></td><td><b>RL-nummer</b>: saksnummeret i RuterLogg, lest ut av meldingen. Klikk for å åpne saken i RuterLogg.</td></tr>
+    <tr><td><span class="n">5</span></td><td><b>Status</b>: PÅGÅENDE (gjelder nå) eller KOMMENDE (starter senere). Rødt merke betyr at meldingen har vart i over 7 dager uten sluttid.</td></tr>
+    <tr><td><span class="n">6</span></td><td><b>Opprettet</b>: når meldingen ble laget (fra Entur).</td></tr>
+    <tr><td><span class="n">7</span></td><td><b>Gyldighetsperioden</b>: når meldingen gjelder.</td></tr>
+  </table>
+  </section>
+</section>
+
+<section>
+  <h2>9. I rute</h2>
+  <figure><img src="bilder/irute.png" alt=""></figure>
+  <p>Andelen holdeplasspasseringer den siste timen som var <b>i rute</b>, per driftsart: T-bane, trikk, bybuss, regionbuss og båt.</p>
+  <ul>
+    <li>En passering er i rute når avgangen var mindre enn 3 min etter planen, og ikke mer enn 15 sekunder for tidlig.</li>
+    <li>På siste holdeplass brukes ankomsttid. Passeringer uten faktisk tid telles ikke.</li>
+    <li>Fargen på prosenten: grønn fra 85 %, gul fra 75 %, oransje fra 60 % og rød under det.</li>
+  </ul>
+  <div class="box info"><h4>T-bane og båt er merket «USIKKER»</h4>
+    <p>For T-bane og båt vet vi ikke sikkert hvilket tog eller hvilken båt som kjører hvilken tur. Sanntiden lages ved å koble det som kjører
+      til den turen i ruteplanen det mest sannsynlig hører til. Ved store forsinkelser blir det vanskeligere å gjette riktig, og tallene blir mer usikre.
+      Derfor vises de stiplet og svakere.</p></div>
+
+  <section class="cont">
+  <h2>10. Connect Bus og API-meldinger</h2>
+  <figure class="half"><img src="bilder/connect-bus-rad.png" alt=""></figure>
+  <p>Connect Bus kan opprette avviksmeldinger automatisk via API, uten at noen hos Ruter får beskjed. Slike meldinger får merket
+    <span class="tag t-api">API</span>.</p>
+  <ul>
+    <li>Merket settes når meldingen gjelder en Connect Bus-linje og ikke har RL-nummer. Det er det eneste tegnet vi har på at den kom via API.
+      Entur oppgir ikke direkte hvordan en melding ble laget, så dette er en antakelse.</li>
+    <li><b>Storskjerm:</b> raden lyser gult de første 2 minuttene etter at meldingen kom inn.</li>
+    <li><b>Arbeidsvisning:</b> meldinger opprettet i dag lyser gult til du har klikket på dem. Det huskes i nettleseren din.</li>
+    <li>Nederst til høyre står hvor mange API-meldinger som er laget i dag.</li>
+  </ul>
+  </section>
+</section>
+
+<section>
+  <h2>11. Arbeidsvisning – oversikt</h2>
+  <figure><img src="bilder/arbeidsvisning-merket.png" alt=""></figure>
+  <table class="leg">
+    <tr><td><span class="n">1</span></td><td><b>ⓘ Om varslene</b>: forklaring av hva varslene fanger opp – og ikke.</td></tr>
+    <tr><td><span class="n">2</span></td><td><b>✉ Tilbakemelding</b>: send forslag, feil eller spørsmål om dashbordet.</td></tr>
+    <tr><td><span class="n">3</span></td><td><b>☀ Lyst / ☾ Mørkt</b>: bytt tema. Valget huskes i nettleseren.</td></tr>
+    <tr><td><span class="n">4</span></td><td><b>Tidsgrense</b>: 6, 12, 24 eller 48 timer, eller ingen grense. Gjelder de tre feltene og tallene øverst.</td></tr>
+    <tr><td><span class="n">5</span></td><td><b>Bryteren</b> tilbake til Storskjerm.</td></tr>
+    <tr><td><span class="n">6</span></td><td><b>▲ ▼</b>: bla side for side i feltet.</td></tr>
+  </table>
+  <p>Klikk på en melding, et varsel eller en driftsart i «I rute» for å åpne <b>detaljpanelet</b> til høyre.
+    Lukk det med × eller <kbd>Esc</kbd>. Dra i venstre kant av panelet for å gjøre det bredere eller smalere.</p>
+  <figure><img src="bilder/arbeidsvisning.png" alt=""><figcaption>Arbeidsvisning på en bærbar PC.</figcaption></figure>
+</section>
+
+<section>
+  <h2>12. Detaljpanelet for en melding</h2>
+  <div class="two">
+    <figure><img src="bilder/detalj-melding-panel.png" alt=""></figure>
+    <div>
+      <p>Panelet viser alt Entur har om meldingen:</p>
+      <ul>
+        <li><b>Kart</b> med holdeplassene meldingen gjelder. For en melding om én avgang vises ruten i blått og bussens <b>beregnede</b> posisjon (🚌).
+          Dra for å flytte, og bruk + / − eller musehjulet for å zoome. ⟲ viser alt igjen.</li>
+        <li><b>Sanntid</b>: forsinkelse nå, sist passerte og neste stopp. Her ser du også hvorfor meldingen er merket ⚠.</li>
+        <li><b>Stoppemønsteret</b>: rutetid, sanntid og avvik for hvert stopp. ✓ = passert. Grønt = i rute, gult fra 3 min, rødt fra 5 min eller for tidlig.
+          Linjen «🚌 Her nå» står mellom sist passerte og neste stopp. Innstilte stopp er gjennomstreket.</li>
+        <li><b>Beskrivelse</b>, råd til reisende, linjer, gyldighetsperioder og holdeplasser.</li>
+        <li><b>Detaljer</b>: opprettet, type, alvorlighet, årsak, kilde og saksnummer.</li>
+        <li>Engelsk og nynorsk tekst under «Andre språk».</li>
+      </ul>
+      <div class="box warn"><p><b>Bussposisjonen er beregnet</b> ut fra stopp og tider, ikke GPS. Ruter sender ikke kjøretøyposisjoner til Entur.</p></div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2>13. Detaljpanelet for et varsel</h2>
+  <p>Klikk på et varsel i den røde eller lilla stripa. Panelet forklarer <b>hvorfor</b> varselet kom, og viser avgangen.</p>
+  <div class="two">
+    <figure><img src="bilder/detalj-underveis-panel.png" alt=""><figcaption>Forsinket underveis: 515 er 24 min forsinket. Kart med beregnet posisjon og stoppemønster med sanntid.</figcaption></figure>
+    <figure><img src="bilder/detalj-ingen-sanntid-panel.png" alt=""><figcaption>Ingen sanntid: 365 skulle gått for 25 min siden, men har ingen sanntid.</figcaption></figure>
+  </div>
+  <p>Under <b>Avgangen</b> står planlagt avgang, kjøretøy (når det er kjent) og tur-ID. Det kan brukes til å finne avgangen i interne verktøy.</p>
+</section>
+
+<section>
+  <h2>14. Turene bak «I rute»</h2>
+  <p>Klikk på en driftsart i «I rute», for eksempel Bybuss.</p>
+  <div class="two">
+    <figure><img src="bilder/detalj-irute-panel.png" alt=""></figure>
+    <div>
+      <ul>
+        <li><b>Fordeling av avvik</b>: hvor mange passeringer som var for tidlige, under 1 min, 1–3, 3–5, 5–10 og over 10 min forsinket.</li>
+        <li><b>Datakvalitet</b>: andelen passeringer med nøyaktig 0 sekunder avvik, med samme avvik som stoppet før, og uten faktisk tid.
+          Høye andeler tyder på at tidene ikke er målt på hvert stopp (typisk for T-bane).</li>
+        <li><b>Per linje</b>: turer, passeringer, % i rute og snittforsinkelse, dårligst først.</li>
+        <li><b>Turer</b>: dårligst først, 15 om gangen. Åpne en tur for å se plan, faktisk tid og avvik for hvert stopp.</li>
+      </ul>
+    </div>
+  </div>
+  <figure class="half"><img src="bilder/detalj-irute-tur-panel.png" alt=""><figcaption>En åpnet tur. Stopp som ikke telles med (utenfor siste time eller uten faktisk tid), er svakere.</figcaption></figure>
+</section>
+
+<section>
+  <h2>15. Tidsgrense, tema, tilbakemelding og Om varslene</h2>
+  <h3>Tidsgrense</h3>
+  <p>I Arbeidsvisning velger du selv hvor langt fram (og for «Sist opprettet»: tilbake) feltene skal vise: 6, 12, 24 eller 48 timer, eller «Ingen grense».
+    Valget huskes i nettleseren. Storskjerm bruker alltid 12 timer.</p>
+  <h3>Lyst og mørkt tema</h3>
+  <div class="two">
+    <figure><img src="bilder/lyst-tema.png" alt=""><figcaption>Lyst tema i Arbeidsvisning.</figcaption></figure>
+    <p>Trykk <b>☀ Lyst</b> eller <b>☾ Mørkt</b> øverst. Lyst tema kan være lettere å lese på en bærbar PC i et lyst rom. Storskjerm er alltid mørk.</p>
+  </div>
+  <h3>Tilbakemelding</h3>
+  <div class="two">
+    <figure><img src="bilder/tilbakemelding-panel.png" alt=""></figure>
+    <div>
+      <p>Har du forslag, feil eller spørsmål om dashbordet, trykk <b>✉ Tilbakemelding</b>.</p>
+      <ul>
+        <li><b>Send e-post</b> åpner e-postprogrammet ditt med ferdig emne og tekst, inkludert tidspunkt og meldingen du hadde åpen.</li>
+        <li><b>Ta med skjermbilde</b> (valgfritt): trykk «Ta skjermbilde», og godkjenn at nettleseren deler fanen. Bildet kopieres, og du limer det inn i e-posten med <kbd>Ctrl</kbd>+<kbd>V</kbd>.
+          Fjern krysset hvis du bare har et spørsmål eller forslag.</li>
+        <li><b>Chat i Teams</b> åpner en chat direkte.</li>
+      </ul>
+    </div>
+  </div>
+  <h3>ⓘ Om varslene</h3>
+  <p>Kort forklaring av alle varseltypene, grensene som brukes, og hva som ikke fanges opp. Fin å åpne hvis du lurer på hvorfor noe varsles eller ikke.</p>
+</section>
+
+<section>
+  <h2>16. Begrensninger – dette ser ikke dashbordet</h2>
+  <ul>
+    <li><b>Interne saker</b>: alt som bare finnes i RuterLogg eller andre interne verktøy, og ikke er publisert som avviksmelding.</li>
+    <li><b>Forsinkelser underveis på under 20 min</b> varsles ikke.</li>
+    <li><b>Meldinger bare på en holdeplass</b> regnes ikke som melding på avgangen eller linjen, så avgangen kan likevel få varsel.</li>
+    <li><b>En buss på feil vognløp</b> kan ikke ses direkte. Det vi ser, er at avgangen mangler sanntid.</li>
+    <li><b>Linjer som ikke sender sanntid i det hele tatt</b> gir ikke «Ingen sanntid»-varsel, og heller ikke avganger mer enn 90 min etter planlagt avgang.</li>
+    <li><b>Bussens posisjon er beregnet</b> ut fra stopp og tider, ikke GPS.</li>
+    <li><b>T-bane og båt</b> har usikre sanntidsdata.</li>
+    <li><b>API-merket</b> bygger på at meldingen mangler RL-nummer. Det har stemt så langt, men er ikke garantert.</li>
+    <li>Varsler om manglende melding gjelder bare Ruter-avganger som finnes i Enturs data.</li>
+  </ul>
+  <div class="box warn"><h4>Husk</h4><p>Dashbordet er et hjelpemiddel for å oppdage ting raskere. Det erstatter ikke interne verktøy.
+    <b>Sjekk alltid i RuterLogg, driftssystemene eller med operatør før du handler på det du ser her.</b></p></div>
+
+  <section class="cont">
+  <h2>17. Ordliste</h2>
+  <table class="data">
+    <tr><td style="width:26%"><b>Avviksmelding</b></td><td>Melding til kundene om endringer i trafikken (forsinkelser, innstillinger, omkjøringer). Vises i app, på nett og på holdeplass.</td></tr>
+    <tr><td><b>Entur</b></td><td>Nasjonal tjeneste som samler rutedata, sanntid og avviksmeldinger for kollektivtrafikken. Dashbordet henter alt herfra.</td></tr>
+    <tr><td><b>SIRI-SX / SIRI-ET</b></td><td>Standardformater fra Entur: SX = situasjonsmeldinger (avvik), ET = forventede og faktiske tider (sanntid).</td></tr>
+    <tr><td><b>JourneyPlanner</b></td><td>Enturs reisesøk. Brukes til stoppemønster og til å finne avganger uten sanntid.</td></tr>
+    <tr><td><b>RL-nummer</b></td><td>Saksnummeret i RuterLogg, lest ut av meldingens saksnummer hos Entur.</td></tr>
+    <tr><td><b>Sanntid</b></td><td>Faktiske tider for passerte stopp og forventede tider for kommende stopp.</td></tr>
+    <tr><td><b>Vognløp</b></td><td>Turene en buss skal kjøre etter hverandre. Bussen må være logget på riktig vognløp for at sanntid skal virke.</td></tr>
+    <tr><td><b>Tur-ID</b></td><td>Enturs ID for én bestemt avgang (ServiceJourney).</td></tr>
+    <tr><td><b>Pågående / kommende</b></td><td>Pågående gjelder nå. Kommende starter senere.</td></tr>
+    <tr><td><b>Connect Bus / API</b></td><td>Operatør som kan lage avviksmeldinger automatisk. Merkes «API».</td></tr>
+  </table>
+  <p class="muted">Spørsmål om dashbordet? Bruk ✉ Tilbakemelding i Arbeidsvisning.</p>
+  </section>
+</section>
+
+</body>
+</html>

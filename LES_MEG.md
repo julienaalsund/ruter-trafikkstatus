@@ -210,6 +210,16 @@ I **Arbeidsvisning**:
 
 Siden oppdateres fortsatt hvert 30. sekund, og den åpne meldingen og sidene du har bladd til beholdes.
 
+## Brukerveileder (`veileder/`)
+- `Brukerveileder.pdf`: veileder for driftsoperatører og andre, med skjermbilder.
+- `Brukerveileder-video.webm`: kort video som klikker seg gjennom Arbeidsvisning (spilles av i Chrome, Edge og Windows Mediaspiller).
+- Alt lages av `veileder/lag_veileder.py` med **demodata** (ikke ekte drift). Teksten står i `veileder/brukerveileder.html`.
+  Endrer du dashbordet, kjør `python veileder/lag_veileder.py` på nytt (eller med `bilder`, `pdf` eller `video` for bare én del).
+  Krever Playwright på din egen maskin: `python -m pip install playwright` og `python -m playwright install ffmpeg`. Bruker installert Chrome.
+- Demodataene (`veileder/demo/data`) lages av `veileder/demo/lag_demodata.py` fra et øyeblikksbilde av Enturs data (`veileder/demo/grunnlag`).
+  RL-numrene er oppdiktet, og varslene er lagt til så alle typene vises. Klokka i demoen står fast på 15. des. 2026 kl. 13:15.
+- Skjermbildene havner i `veileder/bilder/` og kommer ikke med i git (`*.png` i `.gitignore`), men de ligger inne i PDF-en.
+
 ## Innstillinger (øverst i scriptet i `index.html`)
 - `SHOW_CARDS = false`: de store boksene med «% i rute» øverst er skjult. Sett til `true` for å vise dem igjen (da vises 3 meldinger per felt).
 - `SHOW_WIDE_NONE = false`: «Vises på flest holdeplasser» og «Vises ikke på noen holdeplasser» er skjult. `true` gir dem og den gamle oppstillingen tilbake.
