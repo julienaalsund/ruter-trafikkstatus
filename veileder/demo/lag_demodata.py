@@ -114,21 +114,6 @@ mcb = finn("3baf92ed5ba8e6")
 mcb["created"] = iso(DEMO_NOW - timedelta(minutes=1, seconds=10))
 mcb["firstSeen"] = iso((DEMO_NOW - timedelta(seconds=40)).astimezone(timezone.utc))
 
-# --- 4. Linje 515 en tidligere avgang: 24 min forsinket underveis, uten melding -> «Mangler avviksmelding»
-rt515 = skift_rt(copy.deepcopy(mcb["realtime"][0]), datetime(2026, 12, 15, 12, 30, tzinfo=TZ), 24)
-nxt = rt515["next"]
-enroute = {
-    "ref": "RUT:ServiceJourney:demo-515-enroute", "kind": "enroute", "level": "missing", "line": mcb["lines"][0], "reason": None,
-    "nextStop": nxt["name"], "dep": rt515["calls"][0][1], "since": round((DEMO_NOW - pt(rt515["calls"][0][1])).total_seconds() / 60, 1),
-    "delay": 24.0, "expected": None, "vehicle": "6037",
-    "rt": {"status": "running", "delay": 24.0, "passed": rt515["passed"], "total": rt515["total"],
-           "last": {"name": rt515["last"]["name"], "time": rt515["last"]["time"], "delay": 24.0},
-           "next": {"name": nxt["name"], "time": nxt["time"], "aimed": nxt["aimed"]},
-           "calls": [c[:6] + [False] + c[7:] for c in rt515["calls"]], "flag": None, "stated": None},
-    "calls": [[c[0], c[1], c[2], c[4], False] for c in rt515["calls"]],
-}
-
-
 # --- 5. Avganger uten sanntid / innstilt / forsinket til start (stoppnavn og rutetider fra ekte turer)
 def tur(fil, start):
     fil = os.path.basename(next(f for f in glob.glob(os.path.join(INN, "trips", "*.json")) if f.endswith(fil)))
@@ -149,14 +134,12 @@ def varsel(fil, start, kind, level, **x):
 
 nort365 = varsel("b90ff33.json", datetime(2026, 12, 15, 12, 51, tzinfo=TZ), "nort", "missing")
 canc31 = varsel("e8c3d4b.json", datetime(2026, 12, 15, 13, 32, tzinfo=TZ), "cancelled", "missing", vehicle=None)
-s25 = datetime(2026, 12, 15, 13, 2, tzinfo=TZ)
+s25 = datetime(2026, 12, 15, 12, 59, tzinfo=TZ)
 late25 = varsel("1d92b66.json", s25, "late", "followup", reason="notime", delay=round((DEMO_NOW - s25).total_seconds() / 60, 1),
                 expected=iso(s25), vehicle="2251")
-for m in (enroute,):
-    m["from"], m["to"] = m["calls"][0][0], m["calls"][-1][0]
 nexttrip["from"], nexttrip["to"] = nexttrip["calls"][0][0], nexttrip["calls"][-1][0]
 
-d["missing"] = sorted([nort365, canc31, late25, enroute, nexttrip],
+d["missing"] = sorted([nort365, canc31, late25, nexttrip],
                       key=lambda m: ({"missing": 0, "followup": 1}[m["level"]], -m["since"]))
 d["connectBusCreated"] = [[m["id"], m["created"]] for m in d["active"] + d["upcoming"] if m.get("connectBus")]
 

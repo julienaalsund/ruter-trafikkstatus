@@ -153,8 +153,6 @@ Den røde stripa varsler også om avganger som trolig burde hatt en avviksmeldin
   - den **nye tiden er passert** (med 2 min slingring) uten at avgangen har kjørt.
   Har avgangen fått en ny tid som ikke er passert ennå, varsles det bare når den nye tiden er **20 min eller mer** etter planen
   (da også før planlagt avgang). Grensene: `MISS_FOLLOWUP_MIN`, `MISS_ACUTE_MIN`, `NEW_TIME_MIN`, `NEW_TIME_GRACE_MIN` i `server.py`.
-- **Forsinket underveis**: avgangen har startet og er minst 20 min forsinket ved neste stopp (`MISS_ENROUTE_MIN`).
-  Står alltid som «Mangler avviksmelding». I detaljpanelet vises kart med beregnet bussposisjon og stoppemønster med sanntid.
 - **Innstilt**: avgangen er innstilt (varsles fra 60 min før planlagt avgang).
 - **Ingen sanntid**: planlagt avgang er passert med 15 min, men avgangen har ingen sanntid i JourneyPlanner. Enten kjører ikke bussen,
   eller så er den ikke logget på vognløpet («sanntidsfeil ute av drift»). Sjekkes hvert 2. minutt for startholdeplassene til
@@ -162,14 +160,16 @@ Den røde stripa varsler også om avganger som trolig burde hatt en avviksmeldin
   Ruter sender ingen kjøretøyposisjoner til Entur, så en buss som kjører på feil vognløp kan ikke ses direkte.
 
 **Dempede varsler** (knappen «Varsler: alle / dempet» i toppfeltet, både Storskjerm og Arbeidsvisning):
-er det flere enn `DAMP_MAX` (10) varsler i den røde og lilla stripa til sammen, vises bare de 10 viktigste. Stripa viser «N dempet»,
+vises maks `DAMP_MAX` (10) varsler i den røde og lilla stripa til sammen, de viktigste først. Ingen kategori er skjermet. Stripa viser «N dempet»,
 og i Arbeidsvisning kan man klikke på det for å se alle. Viktigst først (`alertTier` i `index.html`), og innen samme nivå størst forsinkelse:
-1. Ingen sanntid (dempes aldri, men teller med i de 10)
-2. Stemmer ikke med sanntid (dempes aldri, men teller med i de 10)
+1. Ingen sanntid
+2. Stemmer ikke med sanntid
 3. Innstilt avgang uten melding
 4. Ikke startet, over 20 min etter planen (Mangler avviksmelding)
 5. Ikke startet, 15–20 min (Følg opp med operatør)
-6. Forsinket underveis, rekker trolig ikke neste tur
+6. Rekker trolig ikke neste tur
+
+Forsinkelser **underveis** (avgangen har startet) varsles ikke. Det ble fjernet 15.12. fordi det ga for mange varsler.
 
 Varslene sorteres også slik uten demping, så Storskjermens «maks 3 per linje» viser de viktigste. Valget huskes i nettleseren.
 `?varsler=dempet` i adressen (f.eks. `http://localhost:8000/?varsler=dempet`) demper alltid, nyttig for storskjermer.

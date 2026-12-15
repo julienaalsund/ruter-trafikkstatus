@@ -179,16 +179,15 @@
   <h3>Avganger som trolig mangler avviksmelding</h3>
   <table class="data">
     <tr><th style="width:24%">Type</th><th>Når varsles det?</th><th style="width:30%">Eksempel fra bildet</th></tr>
-    <tr><td><b>Forsinket til start</b></td><td>Avgangen har ikke gått fra første stopp, planlagt avgang er passert med minst 15 min, og avgangen har ikke fått ny tid (eller den nye tiden er også passert). Har den fått en ny tid som ikke er passert, varsles det bare når den nye tiden er 20 min eller mer etter planen.</td><td>25 kl. 13:02 fra Haugerud T · +14 min, ingen ny tid</td></tr>
-    <tr><td><b>Forsinket underveis</b></td><td>Avgangen har startet og er minst 20 min forsinket ved neste stopp.</td><td>515 kl. 12:30 fra Oslo bussterminal · +24 min underveis</td></tr>
+    <tr><td><b>Forsinket til start</b></td><td>Avgangen har ikke gått fra første stopp, planlagt avgang er passert med minst 15 min, og avgangen har ikke fått ny tid (eller den nye tiden er også passert). Har den fått en ny tid som ikke er passert, varsles det bare når den nye tiden er 20 min eller mer etter planen.</td><td>25 kl. 12:59 fra Haugerud T · +17 min, ingen ny tid</td></tr>
     <tr><td><b>Innstilt</b></td><td>Avgangen er innstilt i sanntid. Varsles fra 60 min før planlagt avgang.</td><td>31 kl. 13:32 fra Tonsenhagen · innstilt</td></tr>
     <tr><td><b>Ingen sanntid</b></td><td>Planlagt avgang er passert med 15 min, men avgangen har ingen sanntid, på en linje som ellers sender sanntid. Enten kjører ikke bussen, eller så er den ikke logget på vognløpet.</td><td>365 kl. 12:51 fra Sørumsand stasjon · ingen sanntid</td></tr>
   </table>
   <p>Fram til 20 min etter planlagt avgang står varselet under <b>Følg opp med operatør</b>. Deretter flyttes det til <b>Mangler avviksmelding</b>.
-    Innstilte avganger og forsinkelser underveis står alltid som «Mangler avviksmelding».</p>
-  <p>Blir det for mange varsler, kan du trykke <b>«Varsler: dempet»</b> øverst (både Storskjerm og Arbeidsvisning). Er det da flere enn 10 varsler,
-    vises bare de 10 viktigste, og stripa viser hvor mange som er dempet. Viktigst er avganger uten sanntid og meldinger som ikke stemmer med sanntid (disse dempes aldri), så innstilte avganger,
-    så avganger som ikke har startet over 20 min etter planen, så 15–20 min forsinket til start. Minst viktig er forsinkelser underveis og «rekker trolig ikke neste tur». Valget huskes i nettleseren. På en storskjerm kan du også legge <code>?varsler=dempet</code> til adressen.</p>
+    Innstilte avganger står alltid som «Mangler avviksmelding». Avganger som allerede har startet, varsles ikke her, selv om de er forsinket underveis.</p>
+  <p>Blir det for mange varsler, kan du trykke <b>«Varsler: dempet»</b> øverst (både Storskjerm og Arbeidsvisning). Da vises maks 10 varsler,
+    de viktigste først, og stripa viser hvor mange som er dempet. Viktigst er avganger uten sanntid, så meldinger som ikke stemmer med sanntid, så innstilte avganger,
+    så avganger som ikke har startet over 20 min etter planen, så 15–20 min forsinket til start. Minst viktig er «rekker trolig ikke neste tur». Valget huskes i nettleseren. På en storskjerm kan du også legge <code>?varsler=dempet</code> til adressen.</p>
   <p>Varselet forsvinner av seg selv når avgangen starter, får sanntid, får en avviksmelding, eller er ferdig etter planen.
     En melding teller når den gjelder avgangen, eller når den er aktiv og gjelder hele linjen. En melding på bare enkelte holdeplasser teller ikke.</p>
 
@@ -329,7 +328,7 @@
   <h2>13. Detaljpanelet for et varsel</h2>
   <p>Klikk på et varsel i den røde eller lilla stripa. Panelet forklarer <b>hvorfor</b> varselet kom, og viser avgangen.</p>
   <div class="two">
-    <figure><img src="bilder/detalj-underveis-panel.png" alt=""><figcaption>Forsinket underveis: 515 er 24 min forsinket. Kart med beregnet posisjon og stoppemønster med sanntid.</figcaption></figure>
+    <figure><img src="bilder/detalj-forsinket-start-panel.png" alt=""><figcaption>Forsinket til start: 25 skulle gått 12:59, har ikke fått ny tid, og det finnes ingen melding.</figcaption></figure>
     <figure><img src="bilder/detalj-ingen-sanntid-panel.png" alt=""><figcaption>Ingen sanntid: 365 skulle gått for 25 min siden, men har ingen sanntid.</figcaption></figure>
   </div>
   <p>Under <b>Avgangen</b> står planlagt avgang, kjøretøy (når det er kjent) og tur-ID. Det kan brukes til å finne avgangen i interne verktøy.</p>
@@ -384,7 +383,7 @@
   <h2>16. Begrensninger – dette ser ikke dashbordet</h2>
   <ul>
     <li><b>Interne saker</b>: alt som bare finnes i RuterLogg eller andre interne verktøy, og ikke er publisert som avviksmelding.</li>
-    <li><b>Forsinkelser underveis på under 20 min</b> varsles ikke.</li>
+    <li><b>Forsinkelser underveis</b> varsles ikke. Når avgangen har startet, kommer det bare varsel hvis en melding ikke stemmer med sanntid, eller hvis bussen trolig ikke rekker neste tur.</li>
     <li><b>Meldinger bare på en holdeplass</b> regnes ikke som melding på avgangen eller linjen, så avgangen kan likevel få varsel.</li>
     <li><b>En buss på feil vognløp</b> kan ikke ses direkte. Det vi ser, er at avgangen mangler sanntid.</li>
     <li><b>Linjer som ikke sender sanntid i det hele tatt</b> gir ikke «Ingen sanntid»-varsel, og heller ikke avganger mer enn 90 min etter planlagt avgang.</li>
