@@ -5,3 +5,5 @@ __pycache__/
 *.png
 
 veileder/_video_tmp/
+cb_api_seen.json
+cb_api_seen.tmp

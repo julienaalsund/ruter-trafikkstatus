@@ -111,8 +111,12 @@ Connect Bus-linjene, altså manuelle. Grunnlaget var lite, så følg med på om 
 - **Storskjerm**: raden lyser gult de første 2 minuttene etter at dashbordet så den første gang (`CB_GLOW_MS` i `index.html`).
   Meldinger som fantes da serveren startet, lyser ikke.
 - **Arbeidsvisning**: meldinger opprettet i dag lyser gult til du har klikket på dem. «Sett» huskes per nettleser.
-- Nederst til høyre: antall Connect Bus-meldinger via API opprettet i dag, også de som er avsluttet (så lenge Entur har dem med).
-  Avsluttede meldinger der Entur ikke lenger oppgir linje eller avgang, kan ikke telles.
+- Nederst til høyre: antall Connect Bus-meldinger via API opprettet i dag, fra midnatt til midnatt. Serveren husker meldingene den har sett,
+  også etter at de er avsluttet og Entur ikke lenger sender dem, så tallet bare øker gjennom dagen.
+  De lagres i `cb_api_seen.json` (ikke i git) og ryddes etter 2 døgn, så telleren overlever omstart av `python server.py`.
+  **På Render** er disken ikke fast: ved ny versjon eller omstart starter telleren på nytt med det Entur fortsatt har.
+  Meldinger som både kommer og forsvinner mens serveren sover eller er nede, kan ikke telles. Det samme gjelder
+  avsluttede meldinger der Entur ikke lenger oppgir linje eller avgang før serveren rakk å se dem.
 - Endre linjene i `connect_bus_lines.txt` (én per rad, `#` = kommentar). Fila leses på nytt når den lagres.
   Linjer som ikke finnes hos Ruter, gir en advarsel i PowerShell-vinduet.
 

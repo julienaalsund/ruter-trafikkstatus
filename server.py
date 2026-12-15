@@ -224,6 +224,20 @@ CB_FILE = HERE / "connect_bus_lines.txt"
 cb_cache = {"mtime": None, "codes": set()}
 first_seen = {}          # meldings-id -> første gang serveren så den (ISO-tid)
 first_seen_ready = False # første henting etter oppstart: alt som finnes, regnes som "sett før"
+# API-meldinger serveren har sett (id -> opprettet), også de Entur ikke lenger sender, så telleren nederst
+# blir en dagstotal fra midnatt til midnatt. Lagres i fil så den overlever omstart (ikke på Render: der er disken ikke fast).
+CB_SEEN_FILE = HERE / "cb_api_seen.json"
+CB_SEEN_KEEP = timedelta(days=2)
+
+
+def load_cb_seen():
+    try:
+        return {k: v for k, v in json.loads(CB_SEEN_FILE.read_text(encoding="utf-8")).items() if isinstance(v, str)}
+    except (OSError, ValueError, AttributeError):
+        return {}
+
+
+cb_seen = load_cb_seen()
 
 
 def connect_bus_lines():
@@ -275,7 +289,25 @@ def mark_connect_bus(situations, sx_xml, now):
                     codes.add(lines[j["lineId"]]["code"])
         if codes & cb:
             out.append([sid, created])   # API-meldinger har unik ID (SM-<uuid>), så hver melding telles
-    return out
+
+    # husk dem, også etter at Entur slutter å sende dem, og rydd bort de eldre enn CB_SEEN_KEEP
+    changed = False
+    for sid, created in out:
+        if cb_seen.get(sid) != created:
+            cb_seen[sid], changed = created, True
+    for sid, created in list(cb_seen.items()):
+        t = parse_time(created)
+        if not t or now - t > CB_SEEN_KEEP:
+            del cb_seen[sid]
+            changed = True
+    if changed:
+        try:
+            tmp = CB_SEEN_FILE.with_suffix(".tmp")
+            tmp.write_text(json.dumps(cb_seen, ensure_ascii=False), encoding="utf-8")
+            tmp.replace(CB_SEEN_FILE)
+        except OSError as e:
+            print(f"Kunne ikke lagre {CB_SEEN_FILE.name}: {e}", flush=True)
+    return [[sid, created] for sid, created in cb_seen.items()]
 
 
 line_stops_cache = {}  # linje-id -> (hentet-tid, sett med holdeplassnavn)
