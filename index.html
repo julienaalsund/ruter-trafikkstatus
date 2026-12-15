@@ -9,6 +9,31 @@
     --bg: #1c1f26; --panel: #262a33; --row: #2f343e; --line: #3a404b;
     --text: #f3f4f6; --muted: #9aa1ad; --green: #2ecc71; --yellow: #f5c84c;
     --orange: #f39a3d; --red: #e8554e; --blue: #3b9eff; --purple: #b18cff;
+    /* Mørkt tema (standard, og alltid på Storskjerm) */
+    --hdr: #20232a; --hdr-line: #2c3038; --chip: #454b57; --hover2: #4a515e; --dash: #4a505c;
+    --soft: #c7ccd4; --soft2: #dde1e7; --muted2: #7d8491; --sel: #3d4452; --hoverrow: #343a45;
+    --drawer: #22262e; --box: #2a2f38; --mapbg: #1a1d23; --drawer-shadow: -8px 0 24px rgba(0,0,0,.35);
+    --red-bg: #4a1d1a; --red-bd: #8a332d; --red-txt: #ffd2cf; --red-chip: #6b2622; --red-chip-h: #82302a;
+    --acute: #a3241d; --acute-h: #bb2c24; --acute-head: #fff; --rl-bg: rgba(0,0,0,.25); --rl-bg-h: rgba(0,0,0,.45);
+    --pu-bg: #33204d; --pu-bd: #6a4a9a; --pu-txt: #e6d8ff; --pu-chip: #4a2f70; --pu-chip-h: #5a3a86;
+    --or-bg: #5a3a17; --bl-bg: #173a5a; --bl-txt: #cfe6ff; --yl-bg: #4a3a17; --yl-txt: #ffe3a8;
+    --cb-bg: #4a4118; --cb-pulse: #5f5322; --cb-bd: #8a7a2c; --cb-txt: #f6e7a8; --ok-bg: #1f4a31; --ok-txt: #c9f2d9;
+    --map-filter: brightness(.72) contrast(1.05); --map-txt: #dde1e7; --map-legend: rgba(28,31,38,.75); --map-btn: rgba(40,44,52,.9);
+  }
+  /* Lyst tema: bare i Arbeidsvisning (knappen ☀/☾ øverst). Storskjerm er alltid mørk. */
+  html:has(body.work.light) {
+    --bg: #dfe3e9; --panel: #ffffff; --row: #e8ecf1; --line: #cdd2da;
+    --text: #1c1f26; --muted: #5f6773; --green: #1a8f4c; --yellow: #9a7300;
+    --orange: #c2620a; --red: #cc3128; --blue: #1f6fd1; --purple: #7446d4;
+    --hdr: #ffffff; --hdr-line: #d9dde3; --chip: #e2e6ec; --hover2: #c9ced6; --dash: #b9bfc9;
+    --soft: #444c59; --soft2: #2a303a; --muted2: #6b7280; --sel: #d3e0f5; --hoverrow: #dce1e8;
+    --drawer: #f7f8fa; --box: #ffffff; --mapbg: #e4e7ec; --drawer-shadow: -8px 0 24px rgba(0,0,0,.12);
+    --red-bg: #f8d4cf; --red-bd: #d9776d; --red-txt: #6e140e; --red-chip: #eeaca3; --red-chip-h: #e6978c;
+    --acute: #c62f26; --acute-h: #a8261e; --acute-head: #6e140e; --rl-bg: rgba(0,0,0,.07); --rl-bg-h: rgba(0,0,0,.14);
+    --pu-bg: #e4d7fa; --pu-bd: #a283dc; --pu-txt: #3b1f6b; --pu-chip: #cdb6f3; --pu-chip-h: #bea2ee;
+    --or-bg: #fde6cc; --bl-bg: #d9e8fb; --bl-txt: #12467f; --yl-bg: #fcefc9; --yl-txt: #6b4e00;
+    --cb-bg: #fff4cc; --cb-pulse: #ffe48f; --cb-bd: #e3c24a; --cb-txt: #5e4700; --ok-bg: #daf2e3; --ok-txt: #145c33;
+    --map-filter: none; --map-txt: #1c1f26; --map-legend: rgba(255,255,255,.85); --map-btn: rgba(255,255,255,.92);
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html, body { width: 100%; height: 100%; background: var(--bg); overflow: hidden; }
@@ -17,48 +42,48 @@
   #stage { width: 1920px; height: 1080px; transform-origin: 0 0; position: absolute; top: 0; left: 0;
            display: flex; flex-direction: column; }
 
-  header { height: 64px; display: flex; align-items: center; padding: 0 28px; background: #20232a;
-           border-bottom: 1px solid #2c3038; gap: 14px; }
+  header { height: 64px; display: flex; align-items: center; padding: 0 28px; background: var(--hdr);
+           border-bottom: 1px solid var(--hdr-line); gap: 14px; }
   header h1 { font-size: 22px; font-weight: 600; margin-right: 10px; }
   header .spacer { flex: 1; }
   header .updated { color: var(--muted); font-size: 18px; margin-right: 22px; }
   header .updated.stale { color: var(--orange); }
   header .clock { font-size: 30px; font-weight: 700; font-variant-numeric: tabular-nums; }
   .hpill { font-size: 16px; font-weight: 600; padding: 4px 12px; border-radius: 13px; }
-  .hpill.act { background: #5a3a17; color: var(--orange); }
-  .hpill.up { background: #173a5a; color: var(--blue); }
-  .dv .t .rtw { flex: none; font-size: 12px; font-weight: 600; color: #ffd2cf; background: #6b2622; border-radius: 8px; padding: 1px 8px; }
+  .hpill.act { background: var(--or-bg); color: var(--orange); }
+  .hpill.up { background: var(--bl-bg); color: var(--blue); }
+  .dv .t .rtw { flex: none; font-size: 12px; font-weight: 600; color: var(--red-txt); background: var(--red-chip); border-radius: 8px; padding: 1px 8px; }
   .rtbar { flex: none; display: flex; flex-direction: column; gap: 6px; min-width: 0; overflow: hidden; white-space: nowrap;
-           background: #4a1d1a; border: 1px solid #8a332d; border-radius: 8px; padding: 9px 16px; color: #ffd2cf; font-size: 22px; }
+           background: var(--red-bg); border: 1px solid var(--red-bd); border-radius: 8px; padding: 9px 16px; color: var(--red-txt); font-size: 22px; }
   body.has-rt:not(.work) main { gap: 10px; }
   body.has-rt:not(.work) .dv { height: 59px; }
   body.has-rt:not(.work) .panel .list { gap: 5px; }
   body.has-rt:not(.work) .pl { gap: 4px; }
   body.has-rt:not(.work) .pr { padding-top: 5px; padding-bottom: 5px; }
   /* Lilla boks: «Rekker trolig ikke neste tur» (samme oppsett som den røde stripa) */
-  .rtbar.ntbar { background: #33204d; border-color: #6a4a9a; color: #e6d8ff; }
-  .ntbar .rti { background: #4a2f70; }
-  .ntbar .rtrow + .rtrow { border-top-color: #6a4a9a; }
-  body.work .ntbar .rti:hover { background: #5a3a86; }
-  body.work .ntbar .rti.sel { outline-color: #e6d8ff; }
+  .rtbar.ntbar { background: var(--pu-bg); border-color: var(--pu-bd); color: var(--pu-txt); }
+  .ntbar .rti { background: var(--pu-chip); }
+  .ntbar .rtrow + .rtrow { border-top-color: var(--pu-bd); }
+  body.work .ntbar .rti:hover { background: var(--pu-chip-h); }
+  body.work .ntbar .rti.sel { outline-color: var(--pu-txt); }
   .rtbar .rtrow { display: flex; align-items: center; gap: 10px; min-width: 0; }
-  .rtbar .rtrow + .rtrow { padding-top: 6px; border-top: 1px solid #8a332d; }
+  .rtbar .rtrow + .rtrow { padding-top: 6px; border-top: 1px solid var(--red-bd); }
   .rtbar .rth { font-weight: 700; flex: none; min-width: 330px; }
   body.work .rtbar .rth { min-width: 270px; }
-  .rtbar .rti { display: flex; align-items: center; gap: 8px; background: #6b2622; border-radius: 6px; padding: 4px 12px 4px 5px; min-width: 0; flex: 0 1 auto; }
+  .rtbar .rti { display: flex; align-items: center; gap: 8px; background: var(--red-chip); border-radius: 6px; padding: 4px 12px 4px 5px; min-width: 0; flex: 0 1 auto; }
   .rtbar .rti .badge { height: 32px; min-width: 36px; font-size: 18px; }
   body.work .rtbar { font-size: 18px; padding: 6px 12px; }
   body.work .rtbar .rti .badge { height: 26px; min-width: 30px; font-size: 15px; }
   .rtbar .rti b { flex: none; }
   .rtbar .rti .rtt { overflow: hidden; text-overflow: ellipsis; opacity: .85; min-width: 0; }
   .rtbar .rtmore { flex: none; opacity: .8; }
-  .rtbar .rth.acute { color: #fff; }
-  .rtbar .rti.acute { background: #a3241d; color: #fff; font-weight: 600; }
-  body.work .rtbar .rti.acute:hover { background: #bb2c24; }
+  .rtbar .rth.acute { color: var(--acute-head); }
+  .rtbar .rti.acute { background: var(--acute); color: #fff; font-weight: 600; }
+  body.work .rtbar .rti.acute:hover { background: var(--acute-h); }
   body.work .rtbar .rtrow { flex-wrap: wrap; white-space: normal; row-gap: 6px; }
   body.work .rtbar .rti { cursor: pointer; }
-  body.work .rtbar .rti:hover { background: #82302a; }
-  body.work .rtbar .rti.sel { outline: 2px solid #ffd2cf; }
+  body.work .rtbar .rti:hover { background: var(--red-chip-h); }
+  body.work .rtbar .rti.sel { outline: 2px solid var(--red-txt); }
 
   main { flex: 1; padding: 20px 24px 0; display: flex; flex-direction: column; gap: 16px; min-height: 0; }
 
@@ -70,8 +95,8 @@
   .card .big { margin-top: 10px; display: flex; align-items: baseline; gap: 12px; }
   .card .pct { font-size: 64px; font-weight: 700; line-height: 1; }
   .card .pct small { font-size: 54px; }
-  .card .irute { font-size: 21px; color: #d3d7de; }
-  .bar { height: 7px; background: #3a404b; border-radius: 4px; margin-top: 18px; overflow: hidden; }
+  .card .irute { font-size: 21px; color: var(--soft2); }
+  .bar { height: 7px; background: var(--line); border-radius: 4px; margin-top: 18px; overflow: hidden; }
   .bar > div { height: 100%; border-radius: 4px; }
   .card .sub { color: var(--muted); font-size: 16px; margin-top: 10px; white-space: nowrap; }
   .card .sub.early { margin-top: 3px; font-size: 15px; }
@@ -82,13 +107,13 @@
   .card .dev b { font-weight: 600; margin-left: 6px; }
   .card .dev .now { color: var(--orange); }
   .card .dev .now.zero { color: var(--text); }
-  .card .dev .next { color: #c7ccd4; }
+  .card .dev .next { color: var(--soft); }
   /* Usikre sanntidsdata (T-bane, båt): stiplet, svakere */
-  .card.unsure { background: transparent; border: 2px dashed #4a505c; opacity: .6; }
+  .card.unsure { background: transparent; border: 2px dashed var(--dash); opacity: .6; }
   .card.unsure .pct, .card.unsure .irute { color: var(--muted) !important; }
   .card.unsure .bar > div { background: var(--muted) !important; }
   .utag { font-size: 11px; font-weight: 600; letter-spacing: .4px; text-transform: uppercase; color: var(--muted);
-          border: 1px dashed #5a606c; border-radius: 8px; padding: 0 6px; }
+          border: 1px dashed var(--dash); border-radius: 8px; padding: 0 6px; }
 
   /* ---- Feltet «I rute» nede til høyre (SIXTH_PANEL = "irute") ---- */
   .pl { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
@@ -97,32 +122,32 @@
   .pr .lab { font-size: 16px; font-weight: 500; white-space: nowrap; }
   .pr .pc { font-size: 24px; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
   .pr .pc small { font-size: 15px; font-weight: 600; }
-  .pr .pbar { height: 6px; background: #3a404b; border-radius: 3px; overflow: hidden; }
+  .pr .pbar { height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; }
   .pr .pbar div { height: 100%; border-radius: 3px; }
   .pr .l2 { font-size: 13px; color: var(--muted); margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: flex; gap: 8px; align-items: center; }
-  .pr.unsure { background: transparent; border: 1px dashed #4a505c; border-left: 4px dashed var(--c); opacity: .6; }
+  .pr.unsure { background: transparent; border: 1px dashed var(--dash); border-left: 4px dashed var(--c); opacity: .6; }
   .pr.unsure .pc, .pr.unsure .lab { color: var(--muted) !important; }
   .pr.unsure .pbar div { background: var(--muted) !important; }
   body.work .pr { cursor: pointer; transition: background .15s; }
-  body.work .pr:hover { background: #343a45; }
+  body.work .pr:hover { background: var(--hoverrow); }
   body.work .pr.sel { outline: 2px solid var(--blue); }
 
   /* ---- Detaljpanel for en driftsart (turene bak «I rute») ---- */
   #drawer .hist > div { display: grid; grid-template-columns: 96px 1fr 92px; gap: 8px; align-items: center; height: 24px; font-size: 14px; }
-  #drawer .hist .hb { height: 12px; background: #3a404b; border-radius: 3px; overflow: hidden; }
+  #drawer .hist .hb { height: 12px; background: var(--line); border-radius: 3px; overflow: hidden; }
   #drawer .hist .hb div { height: 100%; }
-  #drawer .hist span:last-child { text-align: right; font-variant-numeric: tabular-nums; color: #c7ccd4; }
+  #drawer .hist span:last-child { text-align: right; font-variant-numeric: tabular-nums; color: var(--soft); }
   #drawer .ltab { display: grid; grid-template-columns: 52px 1fr 1fr 56px 70px; gap: 4px 8px; align-items: center; font-size: 14px; font-variant-numeric: tabular-nums; }
   #drawer .ltab .h { color: var(--muted); font-size: 12px; }
   #drawer .ltab span:nth-child(5n+2), #drawer .ltab span:nth-child(5n+3), #drawer .ltab span:nth-child(5n+4), #drawer .ltab span:nth-child(5n) { text-align: right; }
-  #drawer .trip { border-top: 1px solid #353b45; padding: 5px 0; }
+  #drawer .trip { border-top: 1px solid var(--line); padding: 5px 0; }
   #drawer .trip summary { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--text); margin: 0; }
   #drawer .trip summary .tt { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   #drawer .trip summary .tp { font-weight: 700; width: 44px; text-align: right; flex: none; }
-  #drawer .trip summary .tm { color: #c7ccd4; width: 92px; text-align: right; flex: none; font-variant-numeric: tabular-nums; }
+  #drawer .trip summary .tm { color: var(--soft); width: 92px; text-align: right; flex: none; font-variant-numeric: tabular-nums; }
   #drawer .bh { display: flex; align-items: center; gap: 8px; }
   #drawer .bh h4 { flex: 1; }
-  #drawer .bh button { all: unset; cursor: pointer; width: 26px; height: 24px; text-align: center; border-radius: 5px; background: #3a404b; font-size: 12px; }
+  #drawer .bh button { all: unset; cursor: pointer; width: 26px; height: 24px; text-align: center; border-radius: 5px; background: var(--line); font-size: 12px; }
   #drawer .bh button:disabled { opacity: .3; cursor: default; }
   #drawer .rcalls.sec > div { grid-template-columns: 62px 62px 58px 1fr; }
   #drawer .rcalls .o { opacity: .55; }
@@ -151,9 +176,9 @@
   /* RuterLogg-nummer helt til høyre på hvert avvik, lenke til saken i RuterLogg */
   .rl { flex: none; margin-left: auto; font-size: 13px; font-weight: 500; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap;
         text-decoration: none; border-radius: 4px; padding: 1px 5px; }
-  a.rl:hover { background: #454b57; color: var(--text); text-decoration: underline; }
-  .rtbar .rti .rl { margin-left: 2px; padding: 0 6px; font-size: .8em; color: #ffd2cf; background: rgba(0,0,0,.25); }
-  .rtbar .rti a.rl:hover { background: rgba(0,0,0,.45); color: #fff; }
+  a.rl:hover { background: var(--chip); color: var(--text); text-decoration: underline; }
+  .rtbar .rti .rl { margin-left: 2px; padding: 0 6px; font-size: .8em; color: var(--red-txt); background: var(--rl-bg); }
+  .rtbar .rti a.rl:hover { background: var(--rl-bg-h); color: var(--acute-head); }
   #drawer .db .kv .rl { margin-left: 0; padding: 0; font-size: inherit; color: var(--blue); }
   .panel { background: var(--panel); border-radius: 8px; padding: 18px 20px; display: flex; flex-direction: column; min-height: 0; overflow: hidden;
            border-top: 4px solid var(--accent, var(--muted)); }
@@ -174,25 +199,25 @@
   .dv .t .s { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   /* Connect Bus: merkelapp, gult lys for nye meldinger, teller nederst */
   .cbt { flex: none; font-size: 11px; font-weight: 700; letter-spacing: .4px; color: #2a2200; background: #f2c84b; border-radius: 8px; padding: 1px 7px; white-space: nowrap; }
-  .dv.cbnew { background: #4a4118; box-shadow: inset 0 0 0 2px #f2c84b; animation: cbpulse 1.6s ease-in-out infinite; }
-  @keyframes cbpulse { 50% { background: #5f5322; } }
+  .dv.cbnew { background: var(--cb-bg); box-shadow: inset 0 0 0 2px #f2c84b; animation: cbpulse 1.6s ease-in-out infinite; }
+  @keyframes cbpulse { 50% { background: var(--cb-pulse); } }
   footer .cbcount { margin-left: auto; display: flex; align-items: center; gap: 7px; white-space: nowrap; padding-left: 16px; }
   footer .cbcount b { color: var(--text); }
-  #drawer .cbnote { background: #4a4118; border: 1px solid #8a7a2c; color: #f6e7a8; border-radius: 8px; padding: 8px 12px; margin-bottom: 12px; font-size: 14px; break-inside: avoid; }
-  .dv .t .multi { flex: none; font-size: 12px; font-weight: 600; color: #d3d7de; background: #454b57; border-radius: 8px; padding: 1px 8px; }
-  .dv .m { display: flex; align-items: center; gap: 10px; font-size: 14px; color: #c7ccd4; white-space: nowrap; overflow: hidden; min-width: 0; }
+  #drawer .cbnote { background: var(--cb-bg); border: 1px solid var(--cb-bd); color: var(--cb-txt); border-radius: 8px; padding: 8px 12px; margin-bottom: 12px; font-size: 14px; break-inside: avoid; }
+  .dv .t .multi { flex: none; font-size: 12px; font-weight: 600; color: var(--soft2); background: var(--chip); border-radius: 8px; padding: 1px 8px; }
+  .dv .m { display: flex; align-items: center; gap: 10px; font-size: 14px; color: var(--soft); white-space: nowrap; overflow: hidden; min-width: 0; }
   .dv .m > * { flex: none; }
   .dv .m > span:not(.tag):not(.pb) { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   .dv .m > .right { flex-shrink: 2; }
-  .dv .m .pb { width: 80px; height: 5px; background: #454b57; border-radius: 3px; overflow: hidden; flex: none; }
+  .dv .m .pb { width: 80px; height: 5px; background: var(--chip); border-radius: 3px; overflow: hidden; flex: none; }
   .dv .m .pb div { height: 100%; background: var(--orange); }
   .dv .m .hi { color: var(--accent); font-weight: 600; }
   .dv .m .right { margin-left: auto; }
   .dv .m .muted { color: var(--muted); }
   .tag { font-size: 12px; font-weight: 600; padding: 1px 7px; border-radius: 8px; text-transform: uppercase; letter-spacing: .4px; }
-  .tag.act { background: #5a3a17; color: var(--orange); }
-  .tag.up { background: #173a5a; color: var(--blue); }
-  .tag.old { background: #6b2622; color: #ffd2cf; }
+  .tag.act { background: var(--or-bg); color: var(--orange); }
+  .tag.up { background: var(--bl-bg); color: var(--blue); }
+  .tag.old { background: var(--red-chip); color: var(--red-txt); }
 
   .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-top: 10px; }
   .stats h3 { color: var(--muted); font-size: 15px; font-weight: 400; margin-bottom: 6px; }
@@ -200,24 +225,43 @@
   .stats .r span:first-child:not(.badge) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .stats .r span:last-child { font-weight: 600; white-space: nowrap; }
 
-  footer { height: 34px; display: flex; align-items: center; padding: 0 24px; margin-top: 14px; color: #7d8491; font-size: 14px;
-           background: #20232a; flex: none; }
-  #error { position: absolute; top: 74px; right: 24px; background: #5b2320; color: #ffd2cf; padding: 8px 14px; border-radius: 6px;
+  footer { height: 34px; display: flex; align-items: center; padding: 0 24px; margin-top: 14px; color: var(--muted2); font-size: 14px;
+           background: var(--hdr); flex: none; }
+  #error { position: absolute; top: 74px; right: 24px; background: var(--red-bg); color: var(--red-txt); padding: 8px 14px; border-radius: 6px;
            font-size: 16px; display: none; z-index: 2; }
 
   /* ---- Bytte visning ---- */
-  .toggle { display: flex; background: #2f343e; border-radius: 8px; padding: 3px; margin-right: 22px; }
+  .toggle { display: flex; background: var(--row); border-radius: 8px; padding: 3px; margin-right: 22px; }
   .toggle button { all: unset; cursor: pointer; font-size: 15px; padding: 5px 14px; border-radius: 6px; color: var(--muted); }
-  .toggle button.on { background: #454b57; color: var(--text); font-weight: 600; }
+  .toggle button.on { background: var(--chip); color: var(--text); font-weight: 600; }
   .nav { display: none; }
   /* ⓘ Om varslene (bare i Arbeidsvisning) */
-  .infobtn { all: unset; display: none; cursor: pointer; font-size: 14px; color: var(--muted); background: #2f343e; border-radius: 8px; padding: 5px 12px; margin-right: 14px; white-space: nowrap; }
-  .infobtn:hover { background: #3a404b; color: var(--text); }
+  .infobtn { all: unset; display: none; cursor: pointer; font-size: 14px; color: var(--muted); background: var(--row); border-radius: 8px; padding: 5px 12px; margin-right: 14px; white-space: nowrap; }
+  .infobtn:hover { background: var(--line); color: var(--text); }
   body.work .infobtn { display: inline-block; }
   /* Tidsgrense for feltene (bare i Arbeidsvisning) */
   .hzsel { display: none; align-items: center; gap: 6px; font-size: 14px; color: var(--muted); margin-right: 14px; white-space: nowrap; }
-  .hzsel select { background: #2f343e; color: var(--text); border: 0; border-radius: 8px; padding: 5px 8px; font: inherit; cursor: pointer; }
+  .hzsel select { background: var(--row); color: var(--text); border: 0; border-radius: 8px; padding: 5px 8px; font: inherit; cursor: pointer; }
   body.work .hzsel { display: flex; }
+  /* Lyst / mørkt tema (bare i Arbeidsvisning) */
+  .thbtn { all: unset; display: none; cursor: pointer; font-size: 14px; color: var(--muted); background: var(--row); border-radius: 8px; padding: 5px 12px; margin-right: 14px; white-space: nowrap; }
+  .thbtn:hover { background: var(--line); color: var(--text); }
+  body.work .thbtn { display: inline-block; }
+  /* Tilbakemelding (bare i Arbeidsvisning) */
+  #drawer .fb .who { font-size: 17px; font-weight: 600; }
+  #drawer .fb .mail { color: var(--blue); }
+  #drawer .fb .btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  #drawer .fb .btn { all: unset; cursor: pointer; font-size: 14px; font-weight: 600; padding: 7px 14px; border-radius: 7px; background: var(--chip); color: var(--text); text-decoration: none; }
+  #drawer .fb .btn:hover { background: var(--hover2); }
+  #drawer .fb .btn.pri { background: var(--blue); color: #fff; }
+  #drawer .fb .btn.pri:hover { filter: brightness(1.1); }
+  #drawer .fb .btn:disabled { opacity: .5; cursor: default; }
+  #drawer .fb label.chk { display: flex; gap: 8px; align-items: flex-start; cursor: pointer; margin-top: 4px; }
+  #drawer .fb label.chk input { margin-top: 4px; }
+  #drawer .fb .shot { margin-top: 10px; width: 100%; border: 1px solid var(--line); border-radius: 6px; display: block; }
+  #drawer .fb .note { margin-top: 8px; font-size: 14px; }
+  #drawer .fb .note.ok { color: var(--green); } #drawer .fb .note.err { color: var(--red); }
+  body.work.light .rtbar .rti.acute, body.work.light .rtbar .rti.acute .rl { color: #fff; }
   #drawer .info section { margin-bottom: 14px; }
   #drawer .info h4 { margin-bottom: 6px; }
   #drawer .info p { margin: 0 0 6px; line-height: 1.4; }
@@ -237,13 +281,13 @@
   body.work .panel h2 { font-size: 19px; flex-wrap: wrap; }
   body.work .panel .list { min-height: calc(5 * 64px + 4 * 7px); }
   body.work .dv { cursor: pointer; transition: background .15s; }
-  body.work .dv:hover { background: #3a404b; }
-  body.work .dv.sel { background: #3d4452; outline: 2px solid var(--accent); }
+  body.work .dv:hover { background: var(--line); }
+  body.work .dv.sel { background: var(--sel); outline: 2px solid var(--accent); }
   body.work .nav { display: flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 400; color: var(--muted); }
   body.work .panel h2 .nav { margin-left: auto; }
   body.work .hint { margin-left: 0; }
-  .nav button { all: unset; cursor: pointer; width: 28px; height: 26px; text-align: center; border-radius: 5px; background: #3a404b; color: var(--text); font-size: 13px; }
-  .nav button:hover:not(:disabled) { background: #4a515e; }
+  .nav button { all: unset; cursor: pointer; width: 28px; height: 26px; text-align: center; border-radius: 5px; background: var(--line); color: var(--text); font-size: 13px; }
+  .nav button:hover:not(:disabled) { background: var(--hover2); }
   .nav button:disabled { opacity: .3; cursor: default; }
   .nav span { min-width: 74px; text-align: center; font-variant-numeric: tabular-nums; }
   body.work footer { margin-top: 0; height: auto; min-height: 34px; }
@@ -251,27 +295,27 @@
   #drawer { display: none; }
   body.work.drawer-open header { margin-right: var(--dw, 500px); }
   #drawer .grip { position: absolute; left: -5px; top: 0; bottom: 0; width: 10px; cursor: ew-resize; z-index: 2; }
-  #drawer .grip::after { content: ""; position: absolute; left: 3px; top: 50%; width: 4px; height: 48px; margin-top: -24px; border-radius: 2px; background: #4a515e; }
+  #drawer .grip::after { content: ""; position: absolute; left: 3px; top: 50%; width: 4px; height: 48px; margin-top: -24px; border-radius: 2px; background: var(--hover2); }
   #drawer .grip:hover::after, body.resizing #drawer .grip::after { background: var(--blue); }
   body.resizing { user-select: none; cursor: ew-resize; }
   #dContent { display: flex; flex-direction: column; flex: 1; min-height: 0; min-width: 0; }
   #drawer .map .zoom { position: absolute; right: 8px; top: 8px; display: flex; flex-direction: column; gap: 4px; }
   #drawer .map .zoom button { all: unset; cursor: pointer; width: 28px; height: 28px; text-align: center; line-height: 28px; font-size: 18px; font-weight: 600;
-    border-radius: 5px; background: rgba(40,44,52,.9); color: var(--text); }
-  #drawer .map .zoom button:hover:not(:disabled) { background: #4a515e; }
+    border-radius: 5px; background: var(--map-btn); color: var(--text); }
+  #drawer .map .zoom button:hover:not(:disabled) { background: var(--hover2); }
   #drawer .map .zoom button:disabled { opacity: .35; cursor: default; }
   #drawer .map .zoom button.reset { font-size: 13px; }
   body.work.drawer-open #drawer { display: flex; }
-  #drawer { position: fixed; top: 0; right: 0; bottom: 0; width: var(--dw, 500px); max-width: 100vw; background: #22262e; border-left: 1px solid #3a404b;
-            box-shadow: -8px 0 24px rgba(0,0,0,.35); flex-direction: column; z-index: 5; }
-  #drawer .dh { display: flex; gap: 10px; align-items: flex-start; padding: 18px 20px 14px; border-bottom: 1px solid #3a404b; }
+  #drawer { position: fixed; top: 0; right: 0; bottom: 0; width: var(--dw, 500px); max-width: 100vw; background: var(--drawer); border-left: 1px solid var(--line);
+            box-shadow: var(--drawer-shadow); flex-direction: column; z-index: 5; }
+  #drawer .dh { display: flex; gap: 10px; align-items: flex-start; padding: 18px 20px 14px; border-bottom: 1px solid var(--line); }
   #drawer .dh h3 { font-size: 19px; font-weight: 600; line-height: 1.3; flex: 1; }
   #drawer .close { all: unset; cursor: pointer; font-size: 22px; line-height: 1; padding: 2px 8px; border-radius: 5px; color: var(--muted); }
-  #drawer .close:hover { background: #3a404b; color: var(--text); }
+  #drawer .close:hover { background: var(--line); color: var(--text); }
   #drawer .db { overflow-y: auto; padding: 16px 20px 24px; font-size: 15px; line-height: 1.5; }
 
   #drawer .db h4 { font-size: 12px; text-transform: uppercase; letter-spacing: .6px; color: var(--muted); font-weight: 600; margin-bottom: 5px; }
-  #drawer .db p { white-space: pre-wrap; color: #dde1e7; }
+  #drawer .db p { white-space: pre-wrap; color: var(--soft2); }
   #drawer .db .lines { display: flex; flex-wrap: wrap; gap: 5px; }
   #drawer .db .kv { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 3px 10px; }
   #drawer .db .kv > span { min-width: 0; overflow-wrap: anywhere; }   /* lange ID-er (tur-ID, saksnummer) brytes i stedet for å flyte over */
@@ -279,28 +323,28 @@
   #drawer .db ul { list-style: none; }
   #drawer .db li.cur { color: var(--orange); font-weight: 600; }
   #drawer .db details summary { cursor: pointer; color: var(--blue); margin-top: 4px; }
-  #drawer .db .stops { columns: 170px; column-gap: 16px; margin-top: 6px; color: #dde1e7; font-size: 14px; }
+  #drawer .db .stops { columns: 170px; column-gap: 16px; margin-top: 6px; color: var(--soft2); font-size: 14px; }
   #drawer .db .muted { color: var(--muted); }
-  #drawer .map { position: relative; overflow: hidden; border-radius: 6px; background: #1a1d23; }
+  #drawer .map { position: relative; overflow: hidden; border-radius: 6px; background: var(--mapbg); }
   #drawer .map { width: 100%; cursor: grab; touch-action: none; }
   #drawer .map.drag { cursor: grabbing; }
   #drawer .map .layer { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
   #drawer .map .layer svg { position: absolute; }
   #drawer .map .legend, #drawer .map .scale, #drawer .map .attr { pointer-events: none; z-index: 1; }
   #drawer .map .zoom { z-index: 2; }
-  #drawer .map img { position: absolute; user-select: none; -webkit-user-drag: none; width: 256px; height: 256px; filter: brightness(.72) contrast(1.05); }
-  #drawer .map .scale { position: absolute; left: 10px; bottom: 8px; font-size: 12px; color: #dde1e7; }
-  #drawer .map .scale i { display: block; height: 5px; border: 2px solid #dde1e7; border-top: none; margin-bottom: 2px; }
-  #drawer .map .attr { position: absolute; right: 6px; bottom: 4px; font-size: 10px; color: #9aa1ad; }
-  #drawer .map .legend { position: absolute; left: 10px; top: 8px; font-size: 12px; color: #dde1e7; background: rgba(28,31,38,.75); padding: 2px 8px; border-radius: 4px; }
+  #drawer .map img { position: absolute; user-select: none; -webkit-user-drag: none; width: 256px; height: 256px; filter: var(--map-filter); }
+  #drawer .map .scale { position: absolute; left: 10px; bottom: 8px; font-size: 12px; color: var(--map-txt); }
+  #drawer .map .scale i { display: block; height: 5px; border: 2px solid var(--map-txt); border-top: none; margin-bottom: 2px; }
+  #drawer .map .attr { position: absolute; right: 6px; bottom: 4px; font-size: 10px; color: var(--muted); }
+  #drawer .map .legend { position: absolute; left: 10px; top: 8px; font-size: 12px; color: var(--map-txt); background: var(--map-legend); padding: 2px 8px; border-radius: 4px; }
   #drawer .jr { padding: 4px 0 8px; }
-  #drawer .jr + .jr { border-top: 1px solid #3a404b; padding-top: 10px; }
+  #drawer .jr + .jr { border-top: 1px solid var(--line); padding-top: 10px; }
   #drawer .cols { columns: 400px; column-gap: 12px; }
-  #drawer .box { background: #2a2f38; border-radius: 8px; padding: 12px 14px; margin: 0 0 12px; break-inside: avoid; display: block; }
+  #drawer .box { background: var(--box); border-radius: 8px; padding: 12px 14px; margin: 0 0 12px; break-inside: avoid; display: block; }
   #drawer .box h4 + p + h4, #drawer .box p + h4 { margin-top: 12px; }
   #drawer .dt { flex: 1; min-width: 0; }
   #drawer .dsub { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; font-size: 14px; }
-  #drawer .dsub .multi { font-size: 12px; font-weight: 600; background: #454b57; border-radius: 8px; padding: 1px 8px; }
+  #drawer .dsub .multi { font-size: 12px; font-weight: 600; background: var(--chip); border-radius: 8px; padding: 1px 8px; }
   #drawer .dsub .lines { display: flex; flex-wrap: wrap; gap: 5px; }
   #drawer .jr .jh { display: flex; align-items: center; gap: 8px; font-weight: 600; }
   #drawer .calls { margin-top: 6px; font-size: 14px; columns: 170px; column-gap: 16px; }
@@ -311,28 +355,28 @@
   /* stoppemønster med sanntid */
   #drawer .rsplit { display: grid; gap: 18px; margin-top: 6px; align-items: start; }
   #drawer .rcalls { font-size: 14px; min-width: 0; }
-  #drawer .rsplit > .rcalls + .rcalls { border-left: 1px solid #3a404b; padding-left: 14px; margin-left: -4px; }
+  #drawer .rsplit > .rcalls + .rcalls { border-left: 1px solid var(--line); padding-left: 14px; margin-left: -4px; }
   #drawer .rcalls .cont { display: block; height: auto; margin-top: 4px; font-size: 12px; color: var(--blue); text-align: right; }
   #drawer .rcalls > div { break-inside: avoid; display: grid; grid-template-columns: 42px 42px 50px 1fr; gap: 6px; align-items: center;
                           height: 22px; white-space: nowrap; font-variant-numeric: tabular-nums; }
   #drawer .rcalls .n { overflow: hidden; text-overflow: ellipsis; }
   #drawer .rcalls .hd { color: var(--muted); font-size: 12px; }
-  #drawer .rcalls .p { color: #aab0ba; }
+  #drawer .rcalls .p { color: var(--soft); }
   #drawer .rcalls .p .n::before { content: "✓ "; color: var(--green); }
   #drawer .rcalls .a .n { color: var(--orange); font-weight: 600; }
   #drawer .rcalls .x .n { text-decoration: line-through; color: var(--red); }
   #drawer .rcalls .d { text-align: right; font-weight: 600; }
   #drawer .rcalls .d.g { color: var(--green); } #drawer .rcalls .d.y { color: var(--yellow); } #drawer .rcalls .d.r { color: var(--red); }
-  #drawer .rcalls .here { display: block; height: auto; padding: 3px 8px; margin: 3px 0; border-radius: 5px; background: #173a5a; color: #cfe6ff; font-weight: 600;
+  #drawer .rcalls .here { display: block; height: auto; padding: 3px 8px; margin: 3px 0; border-radius: 5px; background: var(--bl-bg); color: var(--bl-txt); font-weight: 600;
                           white-space: normal; }
   #drawer .rcalls .rt0 { color: var(--muted); }
   #drawer .lang { margin-top: 8px; }
-  #drawer .rt + .rt { border-top: 1px solid #3a404b; margin-top: 10px; padding-top: 10px; }
-  #drawer .rt .flag { color: #ffd2cf; background: #6b2622; border-radius: 6px; padding: 6px 10px; margin-bottom: 8px; font-weight: 600; }
-  #drawer .rt .flag.ok { color: #c9f2d9; background: #1f4a31; font-weight: 400; }
+  #drawer .rt + .rt { border-top: 1px solid var(--line); margin-top: 10px; padding-top: 10px; }
+  #drawer .rt .flag { color: var(--red-txt); background: var(--red-chip); border-radius: 6px; padding: 6px 10px; margin-bottom: 8px; font-weight: 600; }
+  #drawer .rt .flag.ok { color: var(--ok-txt); background: var(--ok-bg); font-weight: 400; }
   #drawer .rt .aff { margin-top: 6px; font-size: 14px; display: grid; grid-template-columns: 48px 48px 1fr auto; gap: 1px 8px; }
   #drawer .rt .aff .h { color: var(--muted); font-size: 12px; }
-  #drawer .mem { padding: 8px 0; border-top: 1px solid #3a404b; }
+  #drawer .mem { padding: 8px 0; border-top: 1px solid var(--line); }
   #drawer .mem .mh { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 13px; }
   #drawer .mem .mf { display: grid; grid-template-columns: 100px 1fr; gap: 8px; font-size: 14px; margin-top: 4px; white-space: pre-line; }
   #drawer .mem .mf span:first-child { color: var(--muted); }
@@ -347,6 +391,8 @@
     <span class="hpill up" id="upPill">–</span>
     <div class="spacer"></div>
     <button class="infobtn" data-info title="Hva varslene i den røde stripa fanger opp – og ikke">ⓘ Om varslene</button>
+    <button class="infobtn" data-feedback title="Send tilbakemelding om dashbordet">✉ Tilbakemelding</button>
+    <button class="thbtn" id="themeBtn" title="Bytt mellom lyst og mørkt tema (bare Arbeidsvisning)"></button>
     <label class="hzsel" title="Tidsgrense for Sist opprettet, Avsluttes snarest og Starter snarest (bare Arbeidsvisning)">Tidsgrense
       <select id="hzSel"><option value="6">6 t</option><option value="12">12 t</option><option value="24">24 t</option><option value="48">48 t</option><option value="0">Ingen grense</option></select></label>
     <div class="toggle" id="toggle"><button data-mode="big">Storskjerm</button><button data-mode="work">Arbeidsvisning</button></div>
@@ -389,6 +435,8 @@ const UNSURE = ["metro", "water"];
 const CB_GLOW_MS = 2 * 60 * 1000; // Storskjerm: nye Connect Bus-meldinger via API lyser gult så lenge etter at de kom inn
 const ROWS = SHOW_CARDS ? 3 : 5; // antall meldinger per felt (færre når boksene vises)
 const WIDE_SHARE = 2 / 3;     // "Vises på flest holdeplasser": minst denne andelen av linjens stopp
+const FEEDBACK_NAME = "Julie Naalsund";            // Tilbakemelding (Arbeidsvisning): hvem tilbakemeldinger går til
+const FEEDBACK_EMAIL = "julie.naalsund@ruter.no";
 const OLD_DAYS = 7;           // pågående meldinger eldre enn dette får rød merkelapp
 const HORIZON_HOURS = 12;     // Storskjerm: «Sist opprettet» = opprettet siste så mange timer, «Avsluttes / Starter snarest» = slutter / starter innen så mange timer (0 = alle)
                               // Arbeidsvisning: velges i «Tidsgrense» øverst (huskes per nettleser, standard HORIZON_HOURS)
@@ -413,6 +461,17 @@ function setMode() {
   if (data) { renderViews(); requestAnimationFrame(() => trimLists()); }
 }
 addEventListener("hashchange", setMode);
+// Lyst / mørkt tema: gjelder bare Arbeidsvisning (CSS: body.work.light), huskes per nettleser. Storskjerm er alltid mørk.
+{
+  const btn = document.getElementById("themeBtn");
+  const apply = light => { document.body.classList.toggle("light", light); btn.textContent = light ? "☾ Mørkt" : "☀ Lyst"; };
+  apply(localStorage.getItem("theme") === "light");
+  btn.addEventListener("click", () => {
+    const light = !document.body.classList.contains("light");
+    try { localStorage.setItem("theme", light ? "light" : "dark"); } catch (e) {}
+    apply(light);
+  });
+}
 {
   const sel = document.getElementById("hzSel");
   if (![...sel.options].some(o => +o.value === workHorizon)) sel.add(new Option(`${workHorizon} t`, workHorizon), sel.options[sel.options.length - 1]);
@@ -484,7 +543,7 @@ function badge(l) {
 }
 function badges(lines, max = 3) {
   if (!lines?.length) return "";
-  return `<span class="badges">${lines.slice(0, max).map(badge).join("")}${lines.length > max ? `<span class="badge" style="background:#454b57">+${lines.length - max}</span>` : ""}</span>`;
+  return `<span class="badges">${lines.slice(0, max).map(badge).join("")}${lines.length > max ? `<span class="badge" style="background:var(--chip)">+${lines.length - max}</span>` : ""}</span>`;
 }
 
 function duration(ms) {
@@ -868,7 +927,7 @@ function mapHtml(points, route, rt, next) {
   if (rc.length > 1) {
     svg += `<polyline points="${rc.map(c => xy(c[2], c[3]).join(",")).join(" ")}" fill="none" stroke="#3b9eff" stroke-width="3" stroke-opacity=".7" stroke-linejoin="round"/>`;
     svg += rc.filter(c => !c[4]).map(c => { const [x, y] = xy(c[2], c[3]);
-      return `<circle cx="${x}" cy="${y}" r="3" fill="#9aa1ad" stroke="#1c1f26"><title>${esc(c[0])} ${esc(c[1])}</title></circle>`; }).join("");
+      return `<circle cx="${x}" cy="${y}" r="3" fill="#9aa1ad" style="stroke:var(--bg)"><title>${esc(c[0])} ${esc(c[1])}</title></circle>`; }).join("");
   }
   // kjørt strekning (sanntid) + beregnet posisjon
   const bp = busPos(rt, new Date());
@@ -881,14 +940,14 @@ function mapHtml(points, route, rt, next) {
   if (nx.length > 1) {
     svg += `<polyline points="${nx.map(c => xy(c[1], c[2]).join(",")).join(" ")}" fill="none" stroke="#b18cff" stroke-width="3" stroke-dasharray="7 5" stroke-linejoin="round"/>`;
     svg += nx.slice(1).map(c => { const [x, y] = xy(c[1], c[2]);
-      return `<circle cx="${x}" cy="${y}" r="2.5" fill="#b18cff" stroke="#1c1f26"><title>Neste tur: ${esc(c[0])}</title></circle>`; }).join("");
+      return `<circle cx="${x}" cy="${y}" r="2.5" fill="#b18cff" style="stroke:var(--bg)"><title>Neste tur: ${esc(c[0])}</title></circle>`; }).join("");
   }
   if (nx.length) {
     const [x, y] = xy(nx[0][1], nx[0][2]);
-    svg += `<circle cx="${x}" cy="${y}" r="7" fill="#1c1f26" stroke="#b18cff" stroke-width="3"><title>Neste tur starter: ${esc(nx[0][0])}</title></circle>`;
+    svg += `<circle cx="${x}" cy="${y}" r="7" style="fill:var(--bg)" stroke="#b18cff" stroke-width="3"><title>Neste tur starter: ${esc(nx[0][0])}</title></circle>`;
   }
   svg += points.map(p => { const [x, y] = xy(p[1], p[2]);
-    return `<circle cx="${x}" cy="${y}" r="5.5" fill="#f39a3d" stroke="#1c1f26" stroke-width="1.5"><title>${esc(p[0])}</title></circle>`; }).join("");
+    return `<circle cx="${x}" cy="${y}" r="5.5" fill="#f39a3d" style="stroke:var(--bg)" stroke-width="1.5"><title>${esc(p[0])}</title></circle>`; }).join("");
   if (bp?.pos) {
     const [x, y] = xy(bp.pos[0], bp.pos[1]);
     svg += `<g class="bus"><circle cx="${x}" cy="${y}" r="11" fill="#fff" stroke="#0b4f9c" stroke-width="3"/>` +
@@ -1036,7 +1095,7 @@ function liveCalls(rt, now) {
   let here = "";
   if (rt.status === "notstarted") here = `<div class="here">▶ Ikke startet ennå – første stopp forventet ${t(rt.calls[0][2])}</div>`;
   else if (rt.status === "finished") here = `<div class="here">■ Ferdig kjørt – siste stopp ${t(rt.calls[rt.calls.length - 1][2])}</div>`;
-  else if (rt.status === "cancelled") here = `<div class="here" style="background:#4a1d1a;color:#ffd2cf">✕ Avgangen er innstilt</div>`;
+  else if (rt.status === "cancelled") here = `<div class="here" style="background:var(--red-bg);color:var(--red-txt)">✕ Avgangen er innstilt</div>`;
   const rows = rt.calls.map((c, k) => {
     const cls = [c[4] && "p", c[6] && "a", c[5] && "x"].filter(Boolean).join(" ");
     const row = `<div class="${cls}"><span>${t(c[1])}</span><span class="${c[2] ? "" : "rt0"}">${t(c[2])}</span>
@@ -1139,7 +1198,7 @@ function renderNextTripDrawer(el, m) {
   el.innerHTML = `<div class="dh"><div class="dt"><h3>Rekker trolig ikke neste tur</h3>
       <div class="dsub">${m.line ? badge(m.line) : ""}<span>kl. ${t(m.dep)} fra ${esc(m.from || "?")} mot ${esc(m.to || "?")}</span></div></div>${close}</div>
     <div class="db" data-id="${esc(selectedId)}"><div class="cols">
-      ${box("Hvorfor varsel", `<div class="rt"><div class="flag" style="background:#4a2f70;color:#e6d8ff">Følg opp med operatør: sett inn en annen buss, eller opprett avviksmelding for neste tur.</div></div>
+      ${box("Hvorfor varsel", `<div class="rt"><div class="flag" style="background:var(--pu-chip);color:var(--pu-txt)">Følg opp med operatør: sett inn en annen buss, eller opprett avviksmelding for neste tur.</div></div>
         <p>${why}</p><p class="muted" style="margin-top:6px">Det finnes ingen avviksmelding på neste tur, og ingen aktiv melding på hele linjen.</p>`)}
       ${map ? box("", map) : ""}
       ${box(`Nåværende tur ${pv.line ? badge(pv.line) : ""}`, kvs([
@@ -1193,7 +1252,7 @@ function renderMissDrawer(el) {
   el.innerHTML = `<div class="dh"><div class="dt"><h3>${title}</h3>
       <div class="dsub">${m.line ? badge(m.line) : ""}<span>kl. ${t(m.dep)} fra ${esc(m.from || "?")} mot ${esc(m.to || "?")}</span></div></div>${close}</div>
     <div class="db" data-id="${esc(selectedId)}"><div class="cols">
-      ${box("Hvorfor varsel", `<div class="rt"><div class="flag" style="${m.kind === "nexttrip" ? "background:#4a2f70;color:#e6d8ff" : m.level === "missing" ? "" : "background:#4a3a17;color:#ffe3a8"}">${esc(todo)}</div></div>
+      ${box("Hvorfor varsel", `<div class="rt"><div class="flag" style="${m.kind === "nexttrip" ? "background:var(--pu-chip);color:var(--pu-txt)" : m.level === "missing" ? "" : "background:var(--yl-bg);color:var(--yl-txt)"}">${esc(todo)}</div></div>
         <p>${esc(why)}</p><p class="muted" style="margin-top:6px">Det finnes ingen avviksmelding på avgangen, og ingen aktiv melding på hele linjen.</p>`)}
       ${box("Avgangen", `<div class="kv">${kv}</div>`)}
       ${m.rt ? (() => { MAP_W = Math.max(260, Math.floor(boxInnerWidth())); MAP_H = Math.round(Math.min(520, Math.max(230, MAP_W * 0.62)));
@@ -1203,12 +1262,96 @@ function renderMissDrawer(el) {
     </div></div>`;
 }
 
+// Tilbakemelding: e-post (mailto) eller Teams-chat. Valgfritt skjermbilde tas med fanedeling (Chrome/Edge),
+// kopieres til utklippstavla og limes inn i e-posten (mailto kan ikke legge ved filer).
+let fbPrev = null;      // det som var åpent i detaljpanelet før Tilbakemelding (kommer med på skjermbildet)
+let fbShot = null;      // {blob, url} for siste skjermbilde
+let fbNote = null;      // {cls, text}
+const fbCanShot = !!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia && window.ClipboardItem);
+let fbWantShot = fbCanShot;
+function fbContext() {
+  const s = fbPrev && byId[fbPrev];
+  const lines = [`Tidspunkt: ${new Date().toLocaleString("nb-NO", {timeZone: TZ})}`, `Visning: Arbeidsvisning, tidsgrense ${workHorizon > 0 ? workHorizon + " t" : "ingen"}, ${document.body.classList.contains("light") ? "lyst" : "mørkt"} tema`];
+  if (s) { const rl = rlInfo(s); lines.push(`Åpen melding: ${s.summary || s.id}${rl ? ` (RL ${rl.no})` : ""}`); }
+  else if (fbPrev && fbPrev.startsWith("miss:")) lines.push(`Åpent varsel: ${fbPrev.slice(5)}`);
+  else if (fbPrev && fbPrev.startsWith("cat:")) lines.push(`Åpen driftsart: ${fbPrev.slice(4)}`);
+  return lines.join("\n");
+}
+function fbMailto() {
+  const body = (fbShot ? "(Skjermbilde er kopiert – lim inn her med Ctrl+V)\n\n" : "") +
+    `Hei ${FEEDBACK_NAME.split(" ")[0]},\n\n\n\n---\nSendt fra Trafikkstatus-dashbordet\n${fbContext()}`;
+  return `mailto:${FEEDBACK_EMAIL}?subject=${encodeURIComponent("Tilbakemelding: Trafikkstatus-dashbord")}&body=${encodeURIComponent(body)}`;
+}
+function renderFeedbackDrawer(el) {
+  const close = `<button class="close" id="dClose" title="Lukk (Esc)">×</button>`;
+  const shotBox = !fbCanShot ? "" : `<section class="box"><h4>Skjermbilde</h4>
+      <label class="chk"><input type="checkbox" id="fbWant"${fbWantShot ? " checked" : ""}><span>Ta med skjermbilde av dashbordet slik det så ut før du åpnet Tilbakemelding.
+        Fjern krysset hvis du bare har et spørsmål eller forslag.</span></label>
+      ${fbWantShot ? `<p class="muted" style="margin-top:6px">Nettleseren spør om å dele denne fanen. Bildet kopieres til utklippstavla, og du limer det inn i e-posten med Ctrl+V.</p>
+      <div class="btns"><button class="btn${fbShot ? "" : " pri"}" data-fb="shot">📷 ${fbShot ? "Ta nytt skjermbilde" : "Ta skjermbilde"}</button>
+        ${fbShot ? `<button class="btn" data-fb="copy">Kopier bildet igjen</button><a class="btn" href="${fbShot.url}" download="trafikkstatus-skjermbilde.png">Last ned skjermbilde</a>` : ""}</div>
+      ${fbNote ? `<p class="note ${fbNote.cls}">${esc(fbNote.text)}</p>` : ""}
+      ${fbShot ? `<img class="shot" src="${fbShot.url}" alt="Skjermbilde">` : ""}` : ""}</section>`;
+  const mailReady = !fbWantShot || fbShot;
+  el.innerHTML = `<div class="dh"><div class="dt"><h3>Tilbakemelding</h3><div class="dsub"><span class="muted">Forslag, feil eller spørsmål om dashbordet</span></div></div>${close}</div>
+    <div class="db fb">
+      <section class="box"><h4>Kontakt</h4>
+        <p>Har du forslag, feil eller spørsmål om dashbordet? Ta kontakt.</p>
+        <p class="who" style="margin-top:8px">${esc(FEEDBACK_NAME)}</p><p class="mail">${esc(FEEDBACK_EMAIL)}</p>
+        <div class="btns">
+          <a class="btn${mailReady ? " pri" : ""}" href="${esc(fbMailto())}">✉ ${fbShot ? "Åpne e-post" : "Send e-post"}</a>
+          <a class="btn" href="https://teams.microsoft.com/l/chat/0/0?users=${encodeURIComponent(FEEDBACK_EMAIL)}" target="_blank" rel="noopener">Chat i Teams</a>
+          <button class="btn" data-fb="email">Kopier e-post</button>
+        </div>
+        ${fbWantShot && !fbShot ? `<p class="muted" style="margin-top:8px">Ta skjermbildet først, så ligger det klart til å limes inn.</p>` : ""}
+      </section>
+      ${shotBox}
+    </div>`;
+}
+async function fbTakeShot() {
+  let stream;
+  try {
+    stream = await navigator.mediaDevices.getDisplayMedia({video: {displaySurface: "browser"}, audio: false, preferCurrentTab: true, selfBrowserSurface: "include"});
+  } catch (e) { fbNote = {cls: "err", text: "Skjermbilde ble ikke tatt (deling avbrutt)."}; renderDrawer(); return; }
+  // Vis siden slik den var før Tilbakemelding ble åpnet
+  const back = fbPrev;
+  selectedId = back;
+  if (back) { document.body.classList.add("drawer-open"); renderDrawer(); }
+  else document.body.classList.remove("drawer-open");
+  document.querySelectorAll(".dv, .rti").forEach(x => x.classList.toggle("sel", x.dataset.id === back));
+  let blob = null;
+  try {
+    const v = document.createElement("video");
+    v.muted = true; v.srcObject = stream; await v.play();
+    await new Promise(r => setTimeout(r, 600));   // la siden tegne seg ferdig (og delingslinja komme på plass)
+    const c = document.createElement("canvas");
+    c.width = v.videoWidth; c.height = v.videoHeight;
+    c.getContext("2d").drawImage(v, 0, 0);
+    blob = await new Promise(r => c.toBlob(r, "image/png"));
+  } catch (e) {}
+  stream.getTracks().forEach(t => t.stop());
+  // Tilbake til Tilbakemelding
+  selectedId = "feedback";
+  document.body.classList.add("drawer-open");
+  document.querySelectorAll(".dv.sel, .pr.sel, .rti.sel").forEach(x => x.classList.remove("sel"));
+  if (!blob) { fbNote = {cls: "err", text: "Klarte ikke å ta skjermbilde."}; renderDrawer(); return; }
+  if (fbShot) URL.revokeObjectURL(fbShot.url);
+  fbShot = {blob, url: URL.createObjectURL(blob)};
+  await fbCopy();
+}
+async function fbCopy() {
+  try { await navigator.clipboard.write([new ClipboardItem({"image/png": fbShot.blob})]); fbNote = {cls: "ok", text: "✓ Skjermbildet er kopiert. Trykk «Åpne e-post» og lim inn med Ctrl+V."}; }
+  catch (e) { fbNote = {cls: "err", text: "Kunne ikke kopiere bildet. Trykk «Kopier bildet igjen», eller last det ned og legg det ved."}; }
+  renderDrawer();
+}
+
 function renderDrawer() {
   const el = document.getElementById("dContent");
   if (!work || !selectedId) return;
   if (selectedId.startsWith("cat:")) { renderCatDrawer(el); return; }
   if (selectedId.startsWith("miss:")) { renderMissDrawer(el); return; }
   if (selectedId === "info") { renderInfoDrawer(el); return; }
+  if (selectedId === "feedback") { renderFeedbackDrawer(el); return; }
   // Bokser i kolonner: så mange kolonner på minst COL_MIN px som får plass i panelet
   const COL_MIN = 400, GAP = 12;
   const inner = document.getElementById("drawer").clientWidth - 40;
@@ -1429,7 +1572,7 @@ function renderCatDrawer(el) {
     <p class="muted" style="font-size:12px;margin-top:6px">Målte tider gir nesten aldri nøyaktig 0 sekunder, eller samme sekund to stopp på rad. Høye andeler her tyder på at tidene er satt lik planen eller kopiert videre, og ikke målt på hvert stopp. Til sammenligning har bybuss vanligvis godt under 1 % på begge.</p>`;
 
   el.innerHTML = head + `<div class="db" data-id="${esc(selectedId)}"><div class="cols">
-    ${UNSURE.includes(key) ? `<div class="cbnote" style="background:#2f343e;border-color:#4a505c;color:#d3d7de"><span class="utag">usikker</span> Vi vet ikke sikkert hvilket tog eller hvilken båt som kjører hvilken tur. Sanntiden lages ved at de som kjører, kobles til den turen i ruteplanen de mest sannsynlig hører til. Når det blir store forsinkelser, er det vanskeligere å gjette riktig tur, og da blir tallene mer usikre.</div>` : ""}
+    ${UNSURE.includes(key) ? `<div class="cbnote" style="background:var(--row);border-color:var(--dash);color:var(--soft2)"><span class="utag">usikker</span> Vi vet ikke sikkert hvilket tog eller hvilken båt som kjører hvilken tur. Sanntiden lages ved at de som kjører, kobles til den turen i ruteplanen de mest sannsynlig hører til. Når det blir store forsinkelser, er det vanskeligere å gjette riktig tur, og da blir tallene mer usikre.</div>` : ""}
     ${box("Fordeling av avvik", hist)}
     ${box("Datakvalitet", quality)}
     ${box("Per linje – dårligst først", lines)}
@@ -1450,6 +1593,21 @@ document.addEventListener("click", e => {
   if (e.target.closest("#dClose")) { closeDrawer(); return; }
   const zb = e.target.closest("[data-zoom]");
   if (zb) { if (!zb.disabled) mapZoomBy(Number(zb.dataset.zoom)); return; }
+  if (e.target.closest("[data-feedback]")) {
+    if (selectedId !== "feedback") { fbPrev = selectedId === "info" ? null : selectedId; fbNote = null; }
+    selectedId = "feedback";
+    document.body.classList.add("drawer-open");
+    document.querySelectorAll(".dv.sel, .pr.sel, .rti.sel").forEach(x => x.classList.remove("sel"));
+    renderDrawer(); return;
+  }
+  const fbb = e.target.closest("[data-fb]");
+  if (fbb) {
+    const a = fbb.dataset.fb;
+    if (a === "shot") fbTakeShot();
+    else if (a === "copy") fbCopy();
+    else if (a === "email") navigator.clipboard.writeText(FEEDBACK_EMAIL).then(() => { fbb.textContent = "✓ Kopiert"; }, () => {});
+    return;
+  }
   if (e.target.closest("[data-info]")) {
     selectedId = "info"; mapView = null;
     document.body.classList.add("drawer-open");
@@ -1472,6 +1630,7 @@ document.addEventListener("click", e => {
   }
 });
 addEventListener("keydown", e => { if (e.key === "Escape") closeDrawer(); });
+document.addEventListener("change", e => { if (e.target.id === "fbWant") { fbWantShot = e.target.checked; fbNote = null; renderDrawer(); } });
 
 // Dra i venstre kant av detaljpanelet for å gjøre det bredere/smalere. Bredden huskes.
 function setDrawerWidth(w) {

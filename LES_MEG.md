@@ -174,6 +174,15 @@ Bytt med bryteren øverst til høyre, eller åpne **http://localhost:8000/#arbei
 
 I **Arbeidsvisning**:
 - velger du tidsgrensen for de tre feltene øverst i **Tidsgrense** (se «Visningen»)
+- bytter du mellom lyst og mørkt tema med **☀ Lyst / ☾ Mørkt** øverst. Valget huskes per nettleser, og mørkt er standard.
+  Storskjerm er alltid mørk. Fargene for begge temaene står som variabler øverst i `<style>` i `index.html`
+  (`:root` for mørkt, `html:has(body.work.light)` for lyst). I lyst tema vises kartet uten mørkning.
+- åpner **✉ Tilbakemelding** (øverst) et panel med kontaktinformasjon (`FEEDBACK_NAME`, `FEEDBACK_EMAIL` øverst i scriptet):
+  - **Send e-post** åpner e-postprogrammet med ferdig emne. Teksten har med tidspunkt, tidsgrense, tema og meldingen som var åpen.
+  - **Chat i Teams** åpner en chat i Teams, og **Kopier e-post** kopierer adressen.
+  - **Ta med skjermbilde** (på som standard, kan fjernes): «Ta skjermbilde» ber nettleseren om å dele fanen, tar bilde av siden slik
+    den var før Tilbakemelding ble åpnet, og kopierer det til utklippstavla. Lim det inn i e-posten med Ctrl+V, eller last det ned.
+    En e-postlenke kan ikke legge ved filer, derfor må bildet limes inn. Virker i Chrome og Edge. I andre nettlesere vises ikke valget.
 - tilpasser siden seg skjermstørrelsen. På bred skjerm (tre kolonner) fyller den vinduet: «I rute» ligger nederst, og feltene viser så mange meldinger per side som får plass. På smalere skjerm kan siden rulles, og det vises 5 per side.
 - blar du side for side i hvert felt med ▲ ▼
 - åpner **ⓘ Om varslene** (øverst) en forklaring av hva varslene fanger opp og ikke
