@@ -94,10 +94,8 @@ Disse to feltene er skjult. Sett `SHOW_WIDE_NONE = true` for å få dem tilbake,
 Helt til høyre på hver melding står RuterLogg-nummeret, for eksempel **RL 78889** for `RUT:SituationNumber:2026-78889-1`.
 Sammenslåtte saker viser sakens felles nummer. Meldinger uten slikt nummer (for eksempel `SM-…`) får ikke noe RL-nummer.
 
-Nederst i hvert felt står tallet for i dag **akkurat nå**, fram til midnatt og uansett tidsgrense: «Opprettet i dag» under Sist opprettet,
-«Avsluttes i dag» under Avsluttes snarest og «Starter i dag» under Starter snarest. De skjulte feltene viser «Totalt».
-Tallene regnes ut fra meldingene som er åpne nå, så meldinger som allerede er lukket, er ikke med.
-(En dagstotal fra midnatt ble prøvd, men den ble bare riktig for timene serveren var våken, og på Render er den ofte ikke det.)
+Nederst i hvert felt står **Totalt**: hvor mange meldinger feltet har, med samme tidsgrense som feltet, også de som ikke får plass på skjermen.
+(Tall for «i dag» ble prøvd først, også som dagstotal fra midnatt. Dagstotalen ble bare riktig for timene serveren var våken, og på Render er den ofte ikke det.)
 
 **Statistikksiden `/statistikk`** (f.eks. http://localhost:8000/statistikk) er ikke lenket fra dashbordet, så adressen må skrives inn.
 Den er bak samme innlogging som dashbordet, og etter innlogging kommer man tilbake til statistikken. Siden oppdaterer seg selv hvert minutt.

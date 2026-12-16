@@ -721,7 +721,7 @@ function createdText(s, now) {
 function total(id, label, n) {
   const el = document.getElementById(id);
   el.innerHTML = `${label}<b>${n}</b>`;
-  el.title = "Åpne meldinger akkurat nå, fram til midnatt. Meldinger som allerede er lukket, er ikke med.";
+  el.title = "Antall meldinger i feltet (innenfor tidsgrensen), også de som ikke får plass på skjermen.";
 }
 
 // ---- Connect Bus ----
@@ -868,8 +868,8 @@ function renderViews() {
   fill("vNew", all.filter(s => H <= 0 || (s.created && t(s.created) >= since)).sort(byCreatedDesc), (s, now) =>
     `${statusTag(s, now)}<span class="hi">${createdText(s, now)}</span><span class="right muted">${periodText(toDate(s.start), toDate(s.end), now)}</span>`,
     H > 0 ? `Ingen meldinger opprettet de siste ${H} timene.` : "Ingen meldinger.");
-  // Tallene nederst gjelder meldingene som er åpne akkurat nå (fram til midnatt, uansett tidsgrense). Lukkede meldinger er ikke med.
-  total("tNew", "Opprettet i dag:", all.filter(s => s.created && dayKey(new Date(s.created)) === today).length);
+  // «Totalt» nederst = antall meldinger i feltet (samme utvalg og tidsgrense som feltet)
+  total("tNew", "Totalt", shown.vNew.length);   // antall i feltet (med tidsgrensen), ikke bare det som får plass på siden
 
   // Vises på flest: pågående som dekker minst WIDE_SHARE av linjen, flest stopp først
   document.getElementById("wideHint").textContent = `minst ${Math.round(WIDE_SHARE * 100)} % av linjen`;
@@ -897,7 +897,7 @@ function renderViews() {
     const bar = st ? `<span class="pb"><div style="width:${Math.round(100 * Math.max(0, Math.min(1, (en - now) / (en - st))))}%"></div></span>` : "";
     return `<span>${periodText(st, en, now)}</span>${bar}<span class="hi right">${duration(en - now)} igjen</span>`;
   }, H > 0 ? `Ingen pågående meldinger avsluttes de neste ${H} timene.` : "Ingen pågående meldinger med sluttid.");
-  total("tEnd", "Avsluttes i dag:", active.filter(s => s.end && dayKey(new Date(s.end)) === today).length);
+  total("tEnd", "Totalt", ending.length);
 
   // Starter snarest
   const starting = upcoming.filter(s => s.start && t(s.start) <= horizon).sort((a, b) => t(a.start) - t(b.start));
@@ -908,7 +908,7 @@ function renderViews() {
   // Tallene øverst følger tidsgrensen: pågående = avsluttes innen grensen, kommende = starter innen grensen (som feltene)
   document.getElementById("actPill").textContent = H > 0 ? `${ending.length} pågående (${H} t)` : `${active.length} pågående`;
   document.getElementById("upPill").textContent = H > 0 ? `${starting.length} kommende (${H} t)` : `${upcoming.length} kommende`;
-  total("tStart", "Starter i dag:", upcoming.filter(s => s.start && dayKey(new Date(s.start)) === today).length);
+  total("tStart", "Totalt", starting.length);
 
   // Teller nederst: Connect Bus-meldinger via API opprettet i dag (også avsluttede, så lenge Entur har dem)
   const cbDay = dayKey(new Date());
