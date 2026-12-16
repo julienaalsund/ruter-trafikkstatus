@@ -236,8 +236,9 @@
       <p class="muted">Langvarige meldinger og meldinger som starter langt fram, er ikke operative nå. De dukker opp når de kommer innenfor 12 timer.</p>
     </div>
   </div>
-  <p><b>Nederst i hvert felt</b> står avvik i dag, telt fra midnatt: «Avvik opprettet i dag», «Avvik avsluttet i dag» og «Avvik startet i dag».
-    Meldinger som allerede er lukket, telles med, så tallene viser hele dagen så langt. Hver melding telles for seg, så tallet kan være litt høyere enn antall rader.</p>
+  <p><b>Nederst i hvert felt</b> står tallet for i dag akkurat nå, fram til midnatt: «Opprettet i dag», «Avsluttes i dag» og «Starter i dag».
+    Tallene gjelder meldingene som er åpne nå. Meldinger som allerede er lukket, er ikke med.
+    Med tidsgrensen på 12 timer kan tallet derfor være litt annerledes enn antallet i feltet.</p>
   <p><b>Saker med flere meldinger:</b> Ruter lager ofte én sak som Entur sender som flere meldinger, én per linje. Disse slås sammen til én rad
     med alle linjemerkene og «N meldinger».</p>
 
@@ -280,7 +281,7 @@
       Entur oppgir ikke direkte hvordan en melding ble laget, så dette er en antakelse.</li>
     <li><b>Storskjerm:</b> raden lyser gult de første 2 minuttene etter at meldingen kom inn.</li>
     <li><b>Arbeidsvisning:</b> meldinger opprettet i dag lyser gult til du har klikket på dem. Det huskes i nettleseren din.</li>
-    <li>Nederst til høyre står hvor mange API-meldinger som er laget i dag, fra midnatt til midnatt. Avsluttede meldinger telles med. Er serveren startet på nytt i løpet av dagen, kan tallet være for lavt.</li>
+    <li>Nederst til høyre står hvor mange åpne API-meldinger som er laget i dag. Meldinger som allerede er lukket, er ikke med.</li>
   </ul>
   </section>
 </section>
@@ -377,6 +378,9 @@
   </div>
   <h3>ⓘ Om varslene</h3>
   <p>Kort forklaring av alle varseltypene, grensene som brukes, og hva som ikke fanges opp. Fin å åpne hvis du lurer på hvorfor noe varsles eller ikke.</p>
+  <h3>Bruken telles anonymt</h3>
+  <p>For å forbedre dashbordet telles det hvor mye det brukes, og hvor det klikkes (for eksempel på den røde stripa eller i Sist opprettet).
+    Nettleseren din får en tilfeldig ID. Det lagres ingen navn, e-post eller IP-adresser, og det kan ikke ses hvem som har klikket på hva.</p>
 </section>
 
 <section>

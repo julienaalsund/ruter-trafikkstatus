@@ -721,7 +721,7 @@ function createdText(s, now) {
 function total(id, label, n) {
   const el = document.getElementById(id);
   el.innerHTML = `${label}<b>${n}</b>`;
-  el.title = "Telles fra midnatt til midnatt, også meldinger som er lukket eller utløpt.";
+  el.title = "Åpne meldinger akkurat nå, fram til midnatt. Meldinger som allerede er lukket, er ikke med.";
 }
 
 // ---- Connect Bus ----
@@ -868,9 +868,8 @@ function renderViews() {
   fill("vNew", all.filter(s => H <= 0 || (s.created && t(s.created) >= since)).sort(byCreatedDesc), (s, now) =>
     `${statusTag(s, now)}<span class="hi">${createdText(s, now)}</span><span class="right muted">${periodText(toDate(s.start), toDate(s.end), now)}</span>`,
     H > 0 ? `Ingen meldinger opprettet de siste ${H} timene.` : "Ingen meldinger.");
-  // Avvik i dag: telles på serveren fra midnatt til midnatt, også meldinger som er lukket eller utløpt (se dayStats i server.py)
-  const ds = data.dayStats?.day === today ? data.dayStats : null;
-  total("tNew", "Avvik opprettet i dag:", ds ? ds.created : all.filter(s => s.created && dayKey(new Date(s.created)) === today).length);
+  // Tallene nederst gjelder meldingene som er åpne akkurat nå (fram til midnatt, uansett tidsgrense). Lukkede meldinger er ikke med.
+  total("tNew", "Opprettet i dag:", all.filter(s => s.created && dayKey(new Date(s.created)) === today).length);
 
   // Vises på flest: pågående som dekker minst WIDE_SHARE av linjen, flest stopp først
   document.getElementById("wideHint").textContent = `minst ${Math.round(WIDE_SHARE * 100)} % av linjen`;
@@ -898,7 +897,7 @@ function renderViews() {
     const bar = st ? `<span class="pb"><div style="width:${Math.round(100 * Math.max(0, Math.min(1, (en - now) / (en - st))))}%"></div></span>` : "";
     return `<span>${periodText(st, en, now)}</span>${bar}<span class="hi right">${duration(en - now)} igjen</span>`;
   }, H > 0 ? `Ingen pågående meldinger avsluttes de neste ${H} timene.` : "Ingen pågående meldinger med sluttid.");
-  total("tEnd", "Avvik avsluttet i dag:", ds ? ds.ended : "–");
+  total("tEnd", "Avsluttes i dag:", active.filter(s => s.end && dayKey(new Date(s.end)) === today).length);
 
   // Starter snarest
   const starting = upcoming.filter(s => s.start && t(s.start) <= horizon).sort((a, b) => t(a.start) - t(b.start));
@@ -909,12 +908,14 @@ function renderViews() {
   // Tallene øverst følger tidsgrensen: pågående = avsluttes innen grensen, kommende = starter innen grensen (som feltene)
   document.getElementById("actPill").textContent = H > 0 ? `${ending.length} pågående (${H} t)` : `${active.length} pågående`;
   document.getElementById("upPill").textContent = H > 0 ? `${starting.length} kommende (${H} t)` : `${upcoming.length} kommende`;
-  total("tStart", "Avvik startet i dag:", ds ? ds.started : "–");
+  total("tStart", "Starter i dag:", upcoming.filter(s => s.start && dayKey(new Date(s.start)) === today).length);
 
   // Teller nederst: Connect Bus-meldinger via API opprettet i dag (også avsluttede, så lenge Entur har dem)
   const cbDay = dayKey(new Date());
-  const cbToday = new Set((data.connectBusCreated || []).filter(([, c]) => dayKey(new Date(c)) === cbDay).map(([k]) => k)).size;
-  document.getElementById("cbCount").innerHTML = `<span class="cbt">API</span> i dag: <b>${cbToday}</b> ${cbToday === 1 ? "melding" : "meldinger"}`;
+  // åpne API-meldinger opprettet i dag (akkurat nå; lukkede er ikke med)
+  const cbToday = new Set([...data.active, ...data.upcoming].filter(m => m.connectBus && m.created && dayKey(new Date(m.created)) === cbDay).map(m => m.id)).size;
+  document.getElementById("cbCount").innerHTML = `<span class="cbt">API</span> i dag: <b>${cbToday}</b> åpne`;
+  document.getElementById("cbCount").title = "Åpne API-meldinger opprettet i dag. Meldinger som allerede er lukket, er ikke med.";
   const topN = 5;
 
   // Linjer og holdeplasser med flest saker
@@ -1653,7 +1654,7 @@ function renderCatDrawer(el) {
 }
 
 document.addEventListener("click", e => {
-  if (e.target.closest("a.rl")) return;   // RuterLogg-lenken åpner saken i ny fane, ikke detaljpanelet
+  if (e.target.closest("a.rl")) { trackRl(e.target.closest("a.rl")); return; }   // RuterLogg-lenken åpner saken i ny fane, ikke detaljpanelet
   if (!work) return;
   const nb = e.target.closest(".nav button");
   if (nb) {
@@ -1665,6 +1666,7 @@ document.addEventListener("click", e => {
   const zb = e.target.closest("[data-zoom]");
   if (zb) { if (!zb.disabled) mapZoomBy(Number(zb.dataset.zoom)); return; }
   if (e.target.closest("[data-feedback]")) {
+    if (selectedId !== "feedback") track("feedback");
     if (selectedId !== "feedback") { fbPrev = selectedId === "info" ? null : selectedId; fbNote = null; }
     selectedId = "feedback";
     document.body.classList.add("drawer-open");
@@ -1680,6 +1682,7 @@ document.addEventListener("click", e => {
     return;
   }
   if (e.target.closest("[data-info]")) {
+    if (selectedId !== "info") track("info");
     selectedId = "info"; mapView = null;
     document.body.classList.add("drawer-open");
     document.querySelectorAll(".dv.sel, .pr.sel, .rti.sel").forEach(x => x.classList.remove("sel"));
@@ -1691,6 +1694,7 @@ document.addEventListener("click", e => {
   const dv = pr || e.target.closest(".dv[data-id], .rti[data-id]");
   if (dv) {
     const id = pr ? "cat:" + pr.dataset.cat : dv.dataset.id;
+    if (id !== selectedId) track(clickSource(dv), !!byId[id]?.connectBus);
     if (id !== selectedId) mapView = null;
     selectedId = id;
     document.body.classList.add("drawer-open");
@@ -1748,9 +1752,32 @@ async function apiFetch(url) {
   return r;
 }
 
+// Bruksstatistikk (/statistikk): en tilfeldig ID per nettleser, uten navn eller annet som peker på en person.
+// Sendes med hver henting (hvilken visning som er åpen) og med klikk på avvik og varsler i Arbeidsvisning.
+const BROWSER_ID = (() => {
+  let b = localStorage.getItem("bid");
+  if (!b) { b = (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2) + Date.now()); try { localStorage.setItem("bid", b); } catch (e) {} }
+  return b;
+})();
+function track(src, api = false) {
+  try { navigator.sendBeacon("/api/event", new Blob([JSON.stringify({b: BROWSER_ID, src, api})], {type: "text/plain"})); } catch (e) {}
+}
+// RL-lenker: telles per sted (rad i et felt, rød stripe, detaljpanel). Også midtklikk og Ctrl+klikk (ny fane).
+function trackRl(a) {
+  if (!work) return;
+  track(a.closest("#drawer") ? "rl_drawer" : a.closest("#rtBar") ? "rl_red" : "rl_list");
+}
+addEventListener("auxclick", e => { const a = e.target.closest?.("a.rl"); if (a && e.button === 1) trackRl(a); });
+function clickSource(el) {
+  if (el.closest("#rtBar")) return "red";
+  if (el.closest("#ntBar")) return "purple";
+  if (el.closest(".pr[data-cat]")) return "punct";
+  return {vNew: "new", vEnd: "end", vStart: "start", vWide: "wide", vNone: "none"}[el.closest(".list")?.id] || "top";
+}
+
 async function load() {
   try {
-    const r = await apiFetch("/api/data");
+    const r = await apiFetch(`/api/data?b=${encodeURIComponent(BROWSER_ID)}&m=${work ? "work" : "big"}`);
     const j = await r.json();
     const err = document.getElementById("error");
     if (j.error) { err.textContent = "Klarte ikke hente fra Entur – viser siste data"; err.style.display = "block"; }

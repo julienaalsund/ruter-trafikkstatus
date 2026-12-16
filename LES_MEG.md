@@ -94,24 +94,45 @@ Disse to feltene er skjult. Sett `SHOW_WIDE_NONE = true` for å få dem tilbake,
 Helt til høyre på hver melding står RuterLogg-nummeret, for eksempel **RL 78889** for `RUT:SituationNumber:2026-78889-1`.
 Sammenslåtte saker viser sakens felles nummer. Meldinger uten slikt nummer (for eksempel `SM-…`) får ikke noe RL-nummer.
 
-Nederst i hvert felt står **avvik i dag**, telt fra midnatt til midnatt (norsk tid) og uansett tidsgrense: «Avvik opprettet i dag»
-under Sist opprettet, «Avvik avsluttet i dag» under Avsluttes snarest og «Avvik startet i dag» under Starter snarest. De skjulte feltene viser «Totalt».
-Serveren teller (`update_day_counts` i `server.py`), og meldinger som er lukket eller utløpt telles med:
-- **Opprettet**: meldinger med opprettelsestid i dag.
-- **Startet**: meldinger som er aktive og har start i dag.
-- **Avsluttet**: meldinger som var aktive og ikke er det lenger, fordi sluttiden er passert eller fordi de ble lukket før tiden.
+Nederst i hvert felt står tallet for i dag **akkurat nå**, fram til midnatt og uansett tidsgrense: «Opprettet i dag» under Sist opprettet,
+«Avsluttes i dag» under Avsluttes snarest og «Starter i dag» under Starter snarest. De skjulte feltene viser «Totalt».
+Tallene regnes ut fra meldingene som er åpne nå, så meldinger som allerede er lukket, er ikke med.
+(En dagstotal fra midnatt ble prøvd, men den ble bare riktig for timene serveren var våken, og på Render er den ofte ikke det.)
 
-Hver melding (saksnummer) telles én gang, så tallene kan være litt høyere enn antall rader, siden like meldinger slås sammen.
-Telleren lagrer det den har sett i `day_counts.json`. Det telles bare mens serveren kjører.
+**Statistikksiden `/statistikk`** (f.eks. http://localhost:8000/statistikk) er ikke lenket fra dashbordet, så adressen må skrives inn.
+Den er bak samme innlogging som dashbordet, og etter innlogging kommer man tilbake til statistikken. Siden oppdaterer seg selv hvert minutt.
+- **Nå:** pågående og kommende avvik, åpne API-meldinger, varsler akkurat nå per type, og «I rute» per driftsart siste time.
+- **Bruk i dag:** tid i bruk (minutter med minst én dashbordside åpen), minutter serveren var våken, unike nettlesere (totalt, Storskjerm og Arbeidsvisning),
+  klikk på avvik, klikk på RL-lenker, og nye avvik som dukket opp mens serveren var våken.
+  «Serveren våken» er alltid minst like mye som «tid i bruk». Den tar også med de ca. 15 minuttene Render venter før tjenesten sovner,
+  tid med bare statistikksiden åpen, og lokal kjøring uten at noen ser på.
+- **Hvor klikker folk?** Klikk i Arbeidsvisning per sted, i dag og de siste 30 dagene: rød stripe, lilla stripe, Sist opprettet, Avsluttes snarest,
+  Starter snarest, de skjulte feltene, «I rute», Om varslene og Tilbakemelding. Et nytt klikk på meldingen som allerede er åpen, telles ikke.
+- **RL-lenker:** klikk på RuterLogg-lenker i Arbeidsvisning, fordelt på rad i et felt, rød stripe og detaljpanel. Midtklikk og Ctrl+klikk telles også.
+  De telles ikke som «klikk på avvik».
+- **API-meldinger:** hvor stor andel av klikkene på avvik som er på API-meldinger, sammenlignet med andelen API-meldinger blant de åpne meldingene.
+- **Bruk dag for dag** (siste 30 dager): søyler for tid i bruk, unike nettlesere og klikk, og en tabell.
 
-**Statistikk per dag** (vises ikke på siden): serveren skriver `avvik_per_dag.csv` i prosjektmappa, med én rad per dag
-(`dato;opprettet;startet;avsluttet;api`, semikolon så den åpnes rett i Excel). Dagens rad oppdateres hvert minutt.
-Fila kan også lastes ned fra **`/statistikk.csv?nokkel=<STATS_KEY>`**, som er nyttig på Render der man ikke kommer til filene.
-- Sett miljøvariabelen `STATS_KEY` til en lang, tilfeldig nøkkel (på Render under *Environment*; lokalt f.eks. `$env:STATS_KEY = "..."` i PowerShell før `python server.py`).
-- Uten `STATS_KEY`, eller med feil nøkkel, svarer adressen «404», som om den ikke finnes. Den krever ikke innlogging, så nøkkelen er det eneste som beskytter den.
-- **Render:** disken er ikke fast, så både `day_counts.json` og `avvik_per_dag.csv` forsvinner ved omstart og når tjenesten sovner.
-  Last ned fila jevnlig, og regn med at dager med søvn eller omstart har for lave tall. Komplett statistikk krever en server med fast lagring som alltid kjører.
-- `day_counts.json` og `avvik_per_dag.csv` ligger ikke i git.
+Bruken telles **anonymt**. Hver nettleser får en tilfeldig ID i `localStorage` (`bid`), som sendes med hver henting av `/api/data` (`?b=…&m=work|big`)
+og med klikk (`POST /api/event`). Serveren lagrer bare en hash av ID-en. Ingen navn, IP-adresser e.l. lagres.
+Samme person på to nettlesere telles to ganger. Koden står under «bruksstatistikk» i `server.py`.
+
+**Lagring:** `usage_stats.json` og `bruk_per_dag.csv` (semikolon, åpnes rett i Excel) i prosjektmappa. Ingen av dem ligger i git.
+På Render forsvinner filene når tjenesten sover eller starter på nytt. For å beholde historikken der kan den lagres i en **GitHub Gist**.
+Det bruker ingen ekstra Render-timer.
+1. Lag en hemmelig gist på https://gist.github.com med en fil som heter `trafikkstatus_bruk.json` og innholdet `{}`. Opprett den.
+   Gist-ID-en er den lange koden sist i adressen.
+2. Lag en token: GitHub → Settings → Developer settings → Personal access tokens → *Tokens (classic)* → *Generate new token*.
+   Kryss bare av for **gist**. Kopier tokenen.
+3. På Render → tjenesten → *Environment*: legg inn `GIST_ID` og `GIST_TOKEN`, og lagre.
+
+Serveren henter historikken fra gisten ved oppstart. Den lagrer dit hvert 10. minutt, ved midnatt og når Render stopper tjenesten.
+Nederst på statistikksiden står det om gisten er i bruk. Hemmelige gists er ikke lenket noe sted, men alle som har lenka, kan se dem.
+Innholdet er bare tall og anonyme hasher.
+
+**CSV:** «Last ned bruk (CSV)» på statistikksiden virker når man er logget inn. Uten innlogging kan fila lastes ned fra
+**`/statistikk.csv?nokkel=<STATS_KEY>`**, hvis miljøvariabelen `STATS_KEY` er satt (på Render under *Environment*; lokalt f.eks. `$env:STATS_KEY = "..."`
+i PowerShell før `python server.py`). Med feil nøkkel, og uten innlogging, svarer adressen «404».
 
 Pågående meldinger uten sluttid som har vært aktive i over 7 dager får rød merkelapp.
 
@@ -127,10 +148,8 @@ Connect Bus-linjene, altså manuelle. Grunnlaget var lite, så følg med på om 
 - **Storskjerm**: raden lyser gult de første 2 minuttene etter at dashbordet så den første gang (`CB_GLOW_MS` i `index.html`).
   Meldinger som fantes da serveren startet, lyser ikke.
 - **Arbeidsvisning**: meldinger opprettet i dag lyser gult til du har klikket på dem. «Sett» huskes per nettleser.
-- Nederst til høyre: antall Connect Bus-meldinger via API opprettet i dag, fra midnatt til midnatt. Serveren husker meldingene den har sett,
-  også etter at de er avsluttet og Entur ikke lenger sender dem, så tallet bare øker gjennom dagen.
-  De lagres i `cb_api_seen.json` (ikke i git) og ryddes etter 2 døgn, så telleren overlever omstart av `python server.py`.
-  **På Render** er disken ikke fast: ved ny versjon eller omstart starter telleren på nytt med det Entur fortsatt har.
+- Nederst til høyre: antall **åpne** API-meldinger opprettet i dag, akkurat nå. Meldinger som allerede er lukket, er ikke med.
+  (`cb_api_seen.json` fra en tidligere versjon brukes ikke lenger og kan slettes.)
   Meldinger som både kommer og forsvinner mens serveren sover eller er nede, kan ikke telles. Det samme gjelder
   avsluttede meldinger der Entur ikke lenger oppgir linje eller avgang før serveren rakk å se dem.
 - Endre linjene i `connect_bus_lines.txt` (én per rad, `#` = kommentar). Fila leses på nytt når den lagres.

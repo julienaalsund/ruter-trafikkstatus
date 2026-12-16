@@ -231,6 +231,15 @@
     <dt>Ønske</dt><dd><q>Det er veldig mange varsler nå på følg opp med operatør</q>. Først grensen fra 10 til 15 min. Så en måte å skjule forsinkelser underveis, og deretter en «dempet» modus: <q>Dersom det er mer enn et visst antall varsler, så skjuler den de som er minst viktige å følge med på</q>.</dd>
     <dt>Valg</dt><dd>Grensen for forsinket til start og ingen sanntid ble 15 min. Knappen «Varsler: alle / dempet» (Storskjerm og Arbeidsvisning, eller <code>?varsler=dempet</code>) viser maks 10 varsler etter prioritet: ingen sanntid, stemmer ikke med sanntid, innstilt, over 20 min, 15–20 min, rekker ikke neste tur. Prioriteten ble justert to ganger av brukeren. Først var innstilte øverst, så «stemmer ikke med sanntid», og til slutt «ingen sanntid». Et forsøk der de øverste aldri ble dempet, ble forkastet: <b>10 uansett</b>. Forsinket underveis ble til slutt <b>fjernet helt</b>.</dd>
     <dt>Funnet</dt><dd>En ettermiddag med 40–87 varsler samtidig. Bare «over 20 min» fylte de 10 plassene, og på det meste manglet 14 avganger sanntid samtidig. <b>Det viktigste for operatørene er avganger uten sanntid</b> og meldinger som er feil, før forsinkelser.</dd></dl></div>
+  <div class="day">15.–16. desember – dagstall og statistikk</div>
+  <div class="chg"><span class="c">ikke committet</span><div class="t">Avvik i dag, statistikk per dag og rulling i Arbeidsvisning</div><dl>
+    <dt>Ønske</dt><dd>Tallene nederst i feltene skal telle fra midnatt til midnatt, slik API-telleren gjør, og hete «avvik i dag»: opprettet, avsluttet og startet. Tallene skal lagres per dato for statistikk. Med mange varsler i Arbeidsvisning ble feltene klemt, og siden skulle kunne rulles.</dd>
+    <dt>Valg</dt><dd>Serveren teller meldinger den har sett, også de som er lukket. Først kom et statistikkpanel i Arbeidsvisning. Brukeren ville heller ha statistikken <q>for meg selv</q>, så panelet ble erstattet av en CSV-fil og en skjult nedlasting med nøkkel, for Render. Deretter kom en egen side, <code>/statistikk</code>, uten lenke fra dashbordet, <q>for de som er litt høyere opp enn driftsoperatørene</q>. Den viser nå, i dag og dag for dag. Per dag lagres også flest varsler samtidig og snitt «I rute» per driftsart.</dd>
+    <dt>Funnet</dt><dd>Gratisversjonen av Render har ingen fast disk og sovner uten besøk. <b>Statistikk over tid krever en tjeneste som alltid kjører og har fast lagring</b>, og det er et argument for intern drift. En nedlasting som starter fra en side som allerede er åpen, bytter ikke ut siden. Derfor ble en gammel feilmelding stående og forvirret.</dd></dl></div>
+  <div class="chg"><span class="c">ikke committet</span><div class="t">Fra dagstall til bruksstatistikk</div><dl>
+    <dt>Ønske</dt><dd>Brukeren innså at dagstallene <q>kun er korrekte hvis siden er oppe til enhver tid</q>. Å holde tjenesten våken ble valgt bort for å <q>spare de 750 timene til at flere kan bruke det</q>. I stedet: tallene nederst skal vise akkurat nå, og statistikksiden skal vise <b>bruken</b>: hvor lenge siden er oppe, unike nettlesere, og hvor det klikkes, også på API-meldinger sammenlignet med andre.</dd>
+    <dt>Valg</dt><dd>Tallene nederst og API-telleren regnes igjen ut fra åpne meldinger. Statistikksiden viser «nå» og bruk per dag. Hver nettleser får en tilfeldig, anonym ID, og serveren lagrer bare en hash av den. Klikk telles per sted: rød og lilla stripe, de tre feltene, «I rute», Om varslene og Tilbakemelding. Historikken kan lagres i en GitHub Gist, som ikke bruker Render-timer.</dd>
+    <dt>Funnet</dt><dd>Tall som bare gjelder når serveren er våken, egner seg for å måle bruk, men ikke for driftsstatistikk. <b>Driftsstatistikk krever en tjeneste som alltid kjører</b>, internt eller betalt. Klikkdataene kan vise hvilke deler av dashbordet som faktisk brukes, og er nyttige før det bygges internt.</dd></dl></div>
 </section>
 
 <section>
@@ -262,6 +271,8 @@
     <tr><td>Ærlighet om datakvalitet</td><td>T-bane og båt merket usikre, og en forklaring av hva som ikke fanges opp.</td></tr>
     <tr><td>Se kvalitetsfeil i meldingene</td><td>Feil engelsk tekst ble synlig da like meldinger ble sammenlignet.</td></tr>
     <tr><td>Enkel tilbakemelding</td><td>Med valgfritt skjermbilde.</td></tr>
+    <tr><td>Statistikk for ledere</td><td>Hvordan driften går nå, på en egen side uten lenke fra dashbordet. Dag-for-dag-statistikk for driften krever en tjeneste som alltid kjører.</td></tr>
+    <tr><td>Vite hvordan dashbordet brukes</td><td>Tid i bruk, unike nettlesere, og hvor det klikkes (stripene eller feltene), også om API-meldinger får oppmerksomhet. Anonymt.</td></tr>
     <tr><td>Prioritere når det er mange varsler</td><td>På travle dager blir det for mange varsler. Rekkefølge: ingen sanntid, feil melding, innstilt, så forsinkelser. Maks 10 i dempet modus.</td></tr>
   </table>
   </section>

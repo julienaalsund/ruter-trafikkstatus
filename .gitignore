@@ -12,3 +12,7 @@ day_counts.json
 day_counts.tmp
 avvik_per_dag.csv
 avvik_per_dag.tmp
+usage_stats.json
+usage_stats.tmp
+bruk_per_dag.csv
+bruk_per_dag.tmp

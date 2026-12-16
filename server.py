@@ -8,7 +8,8 @@ På nett (f.eks. Render) styres serveren med miljøvariabler:
   PORT                 porten tjenesten skal lytte på (settes av Render). Når den er satt, lyttes det på alle adresser.
   DASHBOARD_PASSWORD   passord for siden (egen innloggingsside, bare passord). Ikke satt = ingen innlogging (lokalt).
   ET_CLIENT_NAME       navnet serveren oppgir til Entur
-  STATS_KEY            nøkkel for å laste ned statistikken: /statistikk.csv?nokkel=<STATS_KEY>. Ikke satt = adressen finnes ikke.
+  STATS_KEY            nøkkel for å laste ned bruksstatistikken: /statistikk.csv?nokkel=<STATS_KEY>. Ikke satt = bare innlogget.
+  GIST_TOKEN, GIST_ID  lagrer bruksstatistikken i en GitHub Gist, så den overlever at Render sover eller starter på nytt.
 
 Kilder (åpne API-er, ingen nøkkel):
   - SIRI-ET  (avganger/forsinkelser): https://api.entur.io/realtime/v1/rest/et?datasetId=RUT
@@ -23,6 +24,7 @@ import http.cookies
 import json
 import os
 import re
+import signal
 import threading
 import time
 import traceback
@@ -225,20 +227,6 @@ CB_FILE = HERE / "connect_bus_lines.txt"
 cb_cache = {"mtime": None, "codes": set()}
 first_seen = {}          # meldings-id -> første gang serveren så den (ISO-tid)
 first_seen_ready = False # første henting etter oppstart: alt som finnes, regnes som "sett før"
-# API-meldinger serveren har sett (id -> opprettet), også de Entur ikke lenger sender, så telleren nederst
-# blir en dagstotal fra midnatt til midnatt. Lagres i fil så den overlever omstart (ikke på Render: der er disken ikke fast).
-CB_SEEN_FILE = HERE / "cb_api_seen.json"
-CB_SEEN_KEEP = timedelta(days=2)
-
-
-def load_cb_seen():
-    try:
-        return {k: v for k, v in json.loads(CB_SEEN_FILE.read_text(encoding="utf-8")).items() if isinstance(v, str)}
-    except (OSError, ValueError, AttributeError):
-        return {}
-
-
-cb_seen = load_cb_seen()
 
 
 def connect_bus_lines():
@@ -266,7 +254,7 @@ RL_NUMBER_RE = re.compile(r"SituationNumber:\d{4}-\d+")   # RuterLogg-saksnummer
 def mark_connect_bus(situations, sx_xml, now):
     """Merker meldinger som trolig er kommet inn via API fra Connect Bus: på en Connect Bus-linje og uten
     RuterLogg-nummer (f.eks. SM-<uuid>). Manuelle meldinger med RL-nummer merkes ikke.
-    Husker når meldingene ble sett første gang, og lister API-meldingene (også avsluttede) til telleren nederst."""
+    Husker når meldingene ble sett første gang."""
     global first_seen_ready
     cb = connect_bus_lines()
     for sit in situations:
@@ -276,48 +264,29 @@ def mark_connect_bus(situations, sx_xml, now):
         sit["firstSeen"] = first_seen[sit["id"]]
     first_seen_ready = True
 
-    lines = lines_cache["lines"]
-    out = []
-    for s in ET.fromstring(sx_xml).iter(NS + "PtSituationElement"):
-        sid, created = text(s, "SituationNumber"), text(s, "CreationTime")
-        if not sid or not created or RL_NUMBER_RE.search(sid):
-            continue
-        codes = {lines[e.text]["code"] for e in s.iter(NS + "LineRef") if e.text in lines}
-        if not codes & cb:
-            refs = [e.text for e in s.iter(NS + "VehicleJourneyRef") if e.text]
-            for j in resolve_journeys(refs).values() if refs else []:
-                if j and j["lineId"] in lines:
-                    codes.add(lines[j["lineId"]]["code"])
-        if codes & cb:
-            out.append([sid, created])   # API-meldinger har unik ID (SM-<uuid>), så hver melding telles
-
-    # husk dem, også etter at Entur slutter å sende dem, og rydd bort de eldre enn CB_SEEN_KEEP
-    changed = False
-    for sid, created in out:
-        if cb_seen.get(sid) != created:
-            cb_seen[sid], changed = created, True
-    for sid, created in list(cb_seen.items()):
-        t = parse_time(created)
-        if not t or now - t > CB_SEEN_KEEP:
-            del cb_seen[sid]
-            changed = True
-    if changed:
-        try:
-            tmp = CB_SEEN_FILE.with_suffix(".tmp")
-            tmp.write_text(json.dumps(cb_seen, ensure_ascii=False), encoding="utf-8")
-            tmp.replace(CB_SEEN_FILE)
-        except OSError as e:
-            print(f"Kunne ikke lagre {CB_SEEN_FILE.name}: {e}", flush=True)
-    return [[sid, created] for sid, created in cb_seen.items()]
 
 
-# ---------------------------------------------------------------- avvik i dag (dagstellere med historikk)
-# Teller avviksmeldinger per døgn (norsk tid, midnatt til midnatt), også de Entur ikke lenger sender:
-#   created - opprettet i dag, started - startet i dag (aktiv nå, start i dag), ended - avsluttet i dag (var aktiv, er ikke lenger det:
-#   utløpt eller lukket før tiden). Hver melding (saksnummer) telles én gang. Ved midnatt flyttes tallene til historikken.
-# Lagres i fil så det overlever omstart (ikke på Render: der er disken ikke fast). Mens serveren er nede, telles ingenting.
-DAY_FILE = HERE / "day_counts.json"
-STATS_CSV = HERE / "avvik_per_dag.csv"   # én rad per dag, for statistikk. Vises ikke på siden.
+# ---------------------------------------------------------------- bruksstatistikk (/statistikk)
+# Teller hvordan dashbordet brukes, per døgn (norsk tid). Bare mens serveren er våken, og det er poenget: tallene gjelder bruken.
+#   minutesUp   - minutter serveren har hentet data          minutesUsed - minutter minst én side var åpen
+#   browsers    - unike nettlesere (tilfeldig ID i nettleseren, lagret som hash) · browsersBig / browsersWork per visning
+#   newDev      - nye avviksmeldinger som dukket opp mens serveren var våken
+#   clicks      - klikk på avvik og varsler per sted (Arbeidsvisning) · clicksApi - hvorav på API-meldinger
+#                 og klikk på RuterLogg-lenker (rl_list, rl_red, rl_drawer) · clicksRl - sum RL-klikk
+#   apiOpen     - snitt andel API-meldinger blant de åpne meldingene (til sammenligning med klikkene)
+# Ingen navn, IP-adresser e.l. lagres. Lagres i usage_stats.json, og i en GitHub Gist hvis GIST_TOKEN og GIST_ID er satt,
+# så historikken overlever at Render sover eller starter på nytt (Render har ikke fast disk).
+USAGE_FILE = HERE / "usage_stats.json"
+USAGE_CSV = HERE / "bruk_per_dag.csv"
+GIST_TOKEN = (os.environ.get("GIST_TOKEN") or "").strip() or None
+GIST_ID = (os.environ.get("GIST_ID") or "").strip() or None
+GIST_FILE = "trafikkstatus_bruk.json"
+GIST_SAVE_SECONDS = 600
+CLICK_SOURCES = ["red", "purple", "new", "end", "start", "wide", "none", "top", "punct", "info", "feedback", "rl_list", "rl_red", "rl_drawer"]
+RL_SOURCES = ("rl_list", "rl_red", "rl_drawer")   # klikk på RuterLogg-lenker: i raden i et felt, i den røde stripa, i detaljpanelet
+NOT_MSG = ("punct", "info", "feedback") + RL_SOURCES   # klikk som ikke åpner et avvik
+usage_lock = threading.Lock()
+usage = {"day": None, "today": None, "history": {}, "dirty": False, "savedGist": 0.0}
 
 
 def oslo_day(dt):
@@ -328,75 +297,185 @@ def oslo_day(dt):
         d = datetime(dt.year, month + 1, 1, 1, tzinfo=timezone.utc) - timedelta(days=1)
         return d - timedelta(days=(d.weekday() + 1) % 7)
     offset = 2 if last_sunday(3) <= dt < last_sunday(10) else 1
-    return (dt + timedelta(hours=offset)).date().isoformat()
+    local = dt + timedelta(hours=offset)
+    return local.date().isoformat(), local.hour * 60 + local.minute
 
 
-def load_day_counts():
+def empty_day():
+    return {"minutesUp": set(), "minutesUsed": set(), "browsers": set(), "browsersBig": set(), "browsersWork": set(),
+            "newDev": set(), "clicks": {}, "clicksApi": 0, "apiOpenSum": 0.0, "apiOpenN": 0}
+
+
+def day_summary(d):
+    """Én dag som tall (til historikken, CSV og /api/stats)."""
+    clicks = {k: d["clicks"].get(k, 0) for k in CLICK_SOURCES if d["clicks"].get(k)}
+    msg_clicks = sum(v for k, v in d["clicks"].items() if k not in NOT_MSG)   # bare klikk på avviksmeldinger og varsler
+    return {"minutesUp": len(d["minutesUp"]), "minutesUsed": len(d["minutesUsed"]), "browsers": len(d["browsers"]),
+            "browsersBig": len(d["browsersBig"]), "browsersWork": len(d["browsersWork"]), "newDev": len(d["newDev"]),
+            "clicks": clicks, "clicksMsg": msg_clicks, "clicksApi": d["clicksApi"], "clicksRl": sum(d["clicks"].get(k, 0) for k in RL_SOURCES),
+            "apiOpenPct": round(100 * d["apiOpenSum"] / d["apiOpenN"], 1) if d["apiOpenN"] else None}
+
+
+def usage_json():
+    t = usage["today"]
+    return {"day": usage["day"], "today": {k: sorted(v) if isinstance(v, set) else v for k, v in t.items()} if t else None,
+            "history": usage["history"]}
+
+
+def usage_restore(d):
+    if not isinstance(d, dict) or not isinstance(d.get("history", {}), dict):
+        return False
+    usage["history"] = dict(d.get("history") or {})
+    usage["day"], usage["today"] = d.get("day"), None
+    if d.get("today"):
+        t = empty_day()
+        for k, v in d["today"].items():
+            if k in t:
+                t[k] = set(v) if isinstance(t[k], set) else v
+        usage["today"] = t
+    return True
+
+
+def gist_request(method, body=None):
+    req = urllib.request.Request(f"https://api.github.com/gists/{GIST_ID}", method=method,
+                                 data=json.dumps(body).encode() if body is not None else None,
+                                 headers={"Authorization": f"Bearer {GIST_TOKEN}", "Accept": "application/vnd.github+json",
+                                          "User-Agent": "trafikkstatus-dashboard", "Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=20) as r:
+        return json.loads(r.read().decode("utf-8"))
+
+
+def usage_load():
+    """Ved oppstart: fra gisten hvis den er satt opp (overlever Render-omstart), ellers fra fila."""
+    if GIST_TOKEN and GIST_ID:
+        try:
+            f = gist_request("GET")["files"].get(GIST_FILE)
+            if f and f.get("content") and usage_restore(json.loads(f["content"])):
+                print(f"Bruksstatistikk hentet fra gist ({len(usage['history'])} dager)", flush=True)
+                return
+        except Exception as e:
+            print(f"Kunne ikke hente bruksstatistikk fra gist: {type(e).__name__}: {e}", flush=True)
     try:
-        d = json.loads(DAY_FILE.read_text(encoding="utf-8"))
-        if isinstance(d, dict) and isinstance(d.get("day"), str):
-            return {"day": d["day"], "created": set(d.get("created", [])), "started": set(d.get("started", [])),
-                    "ended": set(d.get("ended", [])), "active": set(d.get("active", [])), "history": dict(d.get("history", {}))}
-    except (OSError, ValueError, AttributeError, TypeError):
+        usage_restore(json.loads(USAGE_FILE.read_text(encoding="utf-8")))
+    except (OSError, ValueError):
         pass
-    return None
 
 
-day_counts = load_day_counts()
+def usage_save(force_gist=False):
+    """Lagrer til fil (og CSV) hver gang, til gisten hvert GIST_SAVE_SECONDS sekund, ved ny dag og når serveren stoppes."""
+    with usage_lock:
+        if not usage["dirty"] and not force_gist:
+            return
+        text_json = json.dumps(usage_json(), ensure_ascii=False)
+        csv = usage_csv()
+        usage["dirty"] = False
+    for path, content, enc in ((USAGE_FILE, text_json, "utf-8"), (USAGE_CSV, csv, "utf-8-sig")):
+        try:
+            tmp = path.with_suffix(".tmp")
+            tmp.write_text(content, encoding=enc)
+            tmp.replace(path)
+        except OSError as e:
+            print(f"Kunne ikke lagre {path.name}: {e}", flush=True)
+    if GIST_TOKEN and GIST_ID and (force_gist or time.time() - usage["savedGist"] >= GIST_SAVE_SECONDS):
+        try:
+            gist_request("PATCH", {"files": {GIST_FILE: {"content": text_json}}})
+            usage["savedGist"] = time.time()
+        except Exception as e:
+            print(f"Kunne ikke lagre bruksstatistikk i gist: {type(e).__name__}: {e}", flush=True)
 
 
-def api_count(day):
-    return sum(1 for c in cb_seen.values() if (t := parse_time(c)) and oslo_day(t) == day)
+def usage_today(now=None):
+    """Dagens teller. Ved ny dag flyttes gårsdagen til historikken (som tall), og gisten oppdateres."""
+    day, minute = oslo_day(now or datetime.now(timezone.utc))
+    rolled = False
+    if usage["day"] != day:
+        if usage["day"] and usage["today"]:
+            usage["history"][usage["day"]] = day_summary(usage["today"])
+            rolled = True
+        usage["day"], usage["today"] = day, empty_day()
+    return usage["today"], minute, rolled
 
 
-def update_day_counts(situations, now):
-    global day_counts
-    today = oslo_day(now)
-    active_now = {s["id"] for s in situations if s["status"] == "active" and s["id"]}
-    dc = day_counts
-    if dc is None:
-        dc = day_counts = {"day": today, "created": set(), "started": set(), "ended": set(), "active": active_now, "history": {}}
-    if dc["day"] != today:   # ny dag: lagre gårsdagen i historikken og begynn på nytt
-        dc["history"][dc["day"]] = {"created": len(dc["created"]), "started": len(dc["started"]),
-                                    "ended": len(dc["ended"]), "api": api_count(dc["day"])}
-        dc.update(day=today, created=set(), started=set(), ended=set())
-    for s in situations:
-        sid = s["id"]
-        if not sid:
-            continue
-        if s["created"] and oslo_day(parse_time(s["created"])) == today:
-            dc["created"].add(sid)
-        if s["status"] == "active" and s["start"] and oslo_day(parse_time(s["start"])) == today:
-            dc["started"].add(sid)
-    dc["ended"] |= dc["active"] - active_now
-    dc["ended"] -= active_now          # kom den tilbake (f.eks. et hull i dataene), er den ikke avsluttet likevel
-    dc["active"] = active_now
-    try:
-        tmp = DAY_FILE.with_suffix(".tmp")
-        tmp.write_text(json.dumps({k: sorted(v) if isinstance(v, set) else v for k, v in dc.items()}, ensure_ascii=False), encoding="utf-8")
-        tmp.replace(DAY_FILE)
-    except OSError as e:
-        print(f"Kunne ikke lagre {DAY_FILE.name}: {e}", flush=True)
-    today_row = {"created": len(dc["created"]), "started": len(dc["started"]), "ended": len(dc["ended"]), "api": api_count(today)}
-    stats["csv"] = stats_csv(dc["history"] | {today: today_row})
-    try:
-        tmp = STATS_CSV.with_suffix(".tmp")
-        tmp.write_text(stats["csv"], encoding="utf-8-sig")   # med BOM, så Excel leser æøå riktig
-        tmp.replace(STATS_CSV)
-    except OSError as e:
-        print(f"Kunne ikke lagre {STATS_CSV.name}: {e}", flush=True)
-    return {"day": today, **today_row}
+def usage_tick(situations, now):
+    """Fra hver henting: minutt serveren var våken, nye meldinger, og andelen API-meldinger blant de åpne."""
+    with usage_lock:
+        t, minute, rolled = usage_today(now)
+        t["minutesUp"].add(minute)
+        day = usage["day"]
+        for s in situations:
+            if s["firstSeen"] and oslo_day(parse_time(s["firstSeen"]))[0] == day:
+                t["newDev"].add(s["id"])
+        if situations:
+            t["apiOpenSum"] += sum(1 for s in situations if s["connectBus"]) / len(situations)
+            t["apiOpenN"] += 1
+        usage["dirty"] = True
+    usage_save(force_gist=rolled)
 
 
-stats = {"csv": None}
+def browser_hash(b):
+    return hashlib.sha256(("trafikkstatus:" + b).encode()).hexdigest()[:16] if b and len(b) <= 64 else None
 
 
-def stats_csv(days):
-    """Semikolon-separert (norsk Excel), eldste dag først. Dagens rad oppdateres hvert minutt."""
-    rows = ["dato;opprettet;startet;avsluttet;api"]
+def usage_seen(b, mode):
+    """Fra /api/data (hvert minutt fra hver åpen side): nettleser og visning."""
+    h = browser_hash(b)
+    with usage_lock:
+        t, minute, _ = usage_today()
+        t["minutesUsed"].add(minute)
+        if h:
+            t["browsers"].add(h)
+            (t["browsersWork"] if mode == "work" else t["browsersBig"]).add(h)
+        usage["dirty"] = True
+
+
+def usage_click(b, src, api):
+    if src not in CLICK_SOURCES:
+        return
+    h = browser_hash(b)
+    with usage_lock:
+        t, minute, _ = usage_today()
+        t["clicks"][src] = t["clicks"].get(src, 0) + 1
+        if api and src not in NOT_MSG:
+            t["clicksApi"] += 1
+        if h:
+            t["browsers"].add(h)
+            t["browsersWork"].add(h)
+        usage["dirty"] = True
+
+
+def usage_csv():
+    """Semikolon-separert (norsk Excel), eldste dag først, dagens rad sist (oppdateres hvert minutt)."""
+    days = dict(usage["history"])
+    if usage["today"]:
+        days[usage["day"]] = day_summary(usage["today"])
+    num = lambda x: "" if x is None else str(x).replace(".", ",")
+    rows = ["dato;minutter_oppe;minutter_i_bruk;nettlesere;storskjerm;arbeidsvisning;nye_avvik;klikk_avvik;klikk_api;klikk_rl;api_andel_aapne_pst;"
+            + ";".join(f"klikk_{k}" for k in CLICK_SOURCES)]
     for d, v in sorted(days.items()):
-        rows.append(f"{d};{v.get('created', '')};{v.get('started', '')};{v.get('ended', '')};{v.get('api', '')}")
+        rows.append(";".join([d] + [num(v.get(k)) for k in ("minutesUp", "minutesUsed", "browsers", "browsersBig", "browsersWork",
+                                                             "newDev", "clicksMsg", "clicksApi", "clicksRl", "apiOpenPct")]
+                             + [num((v.get("clicks") or {}).get(k, 0)) for k in CLICK_SOURCES]))
     return "\r\n".join(rows) + "\r\n"
+
+
+def stats_snapshot():
+    """Til /statistikk: nå (fra siste henting), bruk i dag og bruk dag for dag (nyeste først)."""
+    d = state["data"] or {}
+    miss = d.get("missing") or []
+    open_msgs = (d.get("active") or []) + (d.get("upcoming") or [])
+    now = {
+        "updated": d.get("updated"), "active": d.get("activeCount"), "upcoming": d.get("upcomingCount"),
+        "api": sum(1 for s in open_msgs if s.get("connectBus")),
+        "alerts": {"missing": sum(1 for m in miss if m["level"] == "missing"),
+                   "followup": sum(1 for m in miss if m["level"] == "followup" and m["kind"] != "nexttrip"),
+                   "rtflag": sum(1 for s in open_msgs if s.get("rtFlag")),
+                   "nexttrip": sum(1 for m in miss if m["kind"] == "nexttrip")},
+        "cards": [{k: c[k] for k in ("key", "label", "colour", "percent", "passings")} for c in d.get("cards") or []],
+    }
+    with usage_lock:
+        today = {"day": usage["day"], **day_summary(usage["today"])} if usage["today"] else None
+        hist = [{"day": k, **v} for k, v in sorted(usage["history"].items(), reverse=True)]
+    return {"now": now, "today": today, "history": hist, "gist": bool(GIST_TOKEN and GIST_ID), "error": state["error"]}
 
 
 line_stops_cache = {}  # linje-id -> (hentet-tid, sett med holdeplassnavn)
@@ -1137,9 +1216,9 @@ def build():
     punct = compute_punctuality(et_xml, now)
     situations = parse_situations(sx_xml, now)
     check_realtime(et_xml, situations, now)
-    cb_created = mark_connect_bus(situations, sx_xml, now)
-    day_stats = update_day_counts(situations, now)
+    mark_connect_bus(situations, sx_xml, now)
     missing = missing_messages(et_xml, situations, now)
+    usage_tick(situations, now)
 
     active = [s for s in situations if s["status"] == "active"]
     upcoming = [s for s in situations if s["status"] == "upcoming"]
@@ -1202,8 +1281,6 @@ def build():
         "topStops": [{"name": n, "count": c} for n, c in top_stops],
         "active": [slim(s) for s in active_sorted],
         "upcoming": [slim(s) for s in upcoming_sorted],
-        "connectBusCreated": cb_created,
-        "dayStats": day_stats,             # avvik i dag: opprettet, startet, avsluttet, API (historikken ligger bare i avvik_per_dag.csv)
         "missing": missing,               # avganger som trolig mangler avviksmelding   # [saksnøkkel, opprettet] – siden teller dem som er opprettet i dag
     }
 
@@ -1295,6 +1372,18 @@ class Handler(SimpleHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_POST(self):
+        if urllib.parse.urlparse(self.path).path == "/api/event":   # bruksstatistikk: klikk fra Arbeidsvisning
+            if not self.logged_in():
+                return self.send_json({"error": "login"}, 401)
+            n = min(int(self.headers.get("Content-Length") or 0), 2048)
+            try:
+                ev = json.loads(self.rfile.read(n).decode("utf-8", "replace") or "{}")
+                usage_click(str(ev.get("b") or ""), str(ev.get("src") or ""), bool(ev.get("api")))
+            except (ValueError, AttributeError):
+                pass
+            self.send_response(204)
+            self.end_headers()
+            return
         if urllib.parse.urlparse(self.path).path != "/login" or not PASSWORD:
             return self.send_error(405)
         n = min(int(self.headers.get("Content-Length") or 0), 4096)
@@ -1303,7 +1392,8 @@ class Handler(SimpleHTTPRequestHandler):
         nxt = (form.get("next") or [""])[0]
         nxt = nxt if re.fullmatch(r"#[A-Za-z0-9_-]{0,40}", nxt) else ""   # bare f.eks. #arbeidsvisning
         if hmac.compare_digest(given.encode(), PASSWORD.encode()):
-            return self.redirect("/" + nxt, self.login_cookie(LOGIN_TOKEN, LOGIN_MAX_AGE))
+            to = "/statistikk" if nxt == "#statistikk" else "/" + nxt
+            return self.redirect(to, self.login_cookie(LOGIN_TOKEN, LOGIN_MAX_AGE))
         time.sleep(1)  # bremser gjetting av passord
         self.login_page(error=True, status=401)
 
@@ -1328,9 +1418,10 @@ class Handler(SimpleHTTPRequestHandler):
             # nøkkelen sammenlignes både som vanlig dekodet (+ = mellomrom) og bokstavelig (+ = +), så tegn som + i nøkkelen virker
             raw = next((v for k, _, v in (x.partition("=") for x in url.query.split("&")) if k == "nokkel"), "")
             keys = {(urllib.parse.parse_qs(url.query).get("nokkel") or [""])[0].strip(), urllib.parse.unquote(raw).strip()}
-            if not STATS_KEY or not any(hmac.compare_digest(k.encode(), STATS_KEY.encode()) for k in keys):
+            key_ok = bool(STATS_KEY) and any(hmac.compare_digest(k.encode(), STATS_KEY.encode()) for k in keys)
+            if not key_ok and not self.logged_in():   # innlogget (eller lokalt uten passord) kan laste ned uten nøkkel
                 return self.send_error(404)
-            if not stats["csv"]:   # riktig nøkkel, men første henting etter oppstart er ikke ferdig
+            if not usage["day"]:   # riktig nøkkel, men første henting etter oppstart er ikke ferdig
                 body = "Statistikken er ikke klar ennå (serveren har nettopp startet). Prøv igjen om et minutt.".encode("utf-8")
                 self.send_response(503)
                 self.send_header("Content-Type", "text/plain; charset=utf-8")
@@ -1338,10 +1429,11 @@ class Handler(SimpleHTTPRequestHandler):
                 self.end_headers()
                 self.wfile.write(body)
                 return
-            body = ("\ufeff" + stats["csv"]).encode("utf-8")
+            with usage_lock:
+                body = ("\ufeff" + usage_csv()).encode("utf-8")
             self.send_response(200)
             self.send_header("Content-Type", "text/csv; charset=utf-8")
-            self.send_header("Content-Disposition", "attachment; filename=avvik_per_dag.csv")
+            self.send_header("Content-Disposition", "attachment; filename=bruk_per_dag.csv")
             self.send_header("Cache-Control", "no-store")
             self.end_headers()
             self.wfile.write(body)
@@ -1353,7 +1445,21 @@ class Handler(SimpleHTTPRequestHandler):
         if not self.logged_in():
             if url.path.startswith("/api/"):
                 return self.send_json({"error": "login"}, 401)
+            if url.path == "/statistikk":
+                return self.redirect("/login#statistikk")   # tilbake til statistikken etter innlogging
             return self.redirect("/login")   # nettleseren tar med #arbeidsvisning videre
+        if url.path == "/statistikk":   # statistikkside, ikke lenket fra dashbordet
+            body = (HERE / "statistikk.html").read_bytes()
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Cache-Control", "no-store")
+            if PASSWORD:
+                self.send_header("Set-Cookie", self.login_cookie(LOGIN_TOKEN, LOGIN_MAX_AGE))
+            self.end_headers()
+            self.wfile.write(body)
+            return
+        if url.path == "/api/stats":
+            return self.send_json({"data": stats_snapshot()}, 200)
         qs = urllib.parse.parse_qs(url.query)
         if url.path == "/api/punct":
             d = punct_detail((qs.get("cat") or [""])[0])
@@ -1362,6 +1468,7 @@ class Handler(SimpleHTTPRequestHandler):
             d = trip_detail((qs.get("ref") or [""])[0])
             return self.send_json({"data": d} if d else {"error": "turen finnes ikke i siste time"}, 200 if d else 404)
         if self.path.startswith("/api/data"):
+            usage_seen((qs.get("b") or [""])[0], (qs.get("m") or [""])[0])   # bruksstatistikk: nettleser og visning
             body = json.dumps({"data": state["data"], "error": state["error"]}, ensure_ascii=False).encode()
             self.send_response(200)
             self.send_header("Content-Type", "application/json; charset=utf-8")
@@ -1388,7 +1495,21 @@ class Handler(SimpleHTTPRequestHandler):
         pass
 
 
+def usage_saver():
+    while True:   # lagrer bruksstatistikken jevnlig også når ingen henting skjer (f.eks. bare klikk)
+        time.sleep(60)
+        usage_save()
+
+
+def on_stop(signum, frame):
+    usage_save(force_gist=True)   # Render sender SIGTERM før tjenesten stoppes eller sovner
+    raise SystemExit(0)
+
+
 if __name__ == "__main__":
+    usage_load()
+    signal.signal(signal.SIGTERM, on_stop)
     threading.Thread(target=worker, daemon=True).start()
+    threading.Thread(target=usage_saver, daemon=True).start()
     print(f"Dashbord: http://localhost:{PORT}" + ("  (passordbeskyttet)" if PASSWORD else ""), flush=True)
     ThreadingHTTPServer((HOST, PORT), Handler).serve_forever()
