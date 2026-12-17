@@ -177,7 +177,14 @@ og avviket står som «≥ +17 min», altså minst tiden siden rutetiden, i sted
 Gjelder både meldinger og varsler. Grensen er `STALE_GRACE_MIN` i `index.html`.
 Linjen «🚌 Her nå» står mellom sist passerte og neste stopp, og stoppemønsteret er åpent når avgangen kjører.
 På kartet vises bussen, og strekningen den har kjørt er mørkere blå. Posisjonen er **beregnet** ut fra stopp og tider, ikke GPS.
-Grensene endres øverst i `server.py` (`RT_CAUGHT_UP_MIN`, `RT_MISMATCH_MIN`, `RT_MISMATCH_SHARE`).
+Sier meldingen **mer** forsinkelse enn sanntid viser («kjørt inn», eller «stemmer ikke» med lavere sanntid), ventes det med varselet:
+- de første 15 min etter at meldingen er opprettet eller sist endret (`RT_FRESH_MIN`), og
+- så lenge forsinkelsen øker, dvs. minst 3 min økning de siste 10 min (`RT_GROWING_MIN`, `RT_GROWING_WINDOW_MIN`).
+
+Grunnen er at trafikkledere ofte melder forventet forsinkelse før den vises i sanntid. Eksempel: en buss som sto og ventet på strøing.
+Meldingen sa 45 min, mens sanntiden bare viste 17, fordi sanntiden henger etter mens bussen står. Sier meldingen **mindre** enn sanntid, varsles det med en gang.
+Forsinkelsen huskes bare i minnet. Rett etter omstart har serveren ingen historikk, og da kan et slikt varsel komme de første minuttene.
+Grensene endres øverst i `server.py` (`RT_CAUGHT_UP_MIN`, `RT_MISMATCH_MIN`, `RT_MISMATCH_SHARE`, `RT_FRESH_MIN`, `RT_GROWING_MIN`, `RT_GROWING_WINDOW_MIN`).
 
 ## Avganger som mangler avviksmelding
 Den røde stripa varsler også om avganger som trolig burde hatt en avviksmelding, men ikke har det:
@@ -217,7 +224,8 @@ Varslene sorteres også slik uten demping, så Storskjermens «maks 3 per linje�
 Fram til 20 min etter planlagt avgang står det **«Følg opp med operatør»**. Etter det, og alltid for innstilte avganger,
 står det **«Mangler avviksmelding»** (mørkere rødt). Varselet forsvinner når avgangen starter, får sanntid,
 får en avviksmelding eller er ferdig etter planen. En avviksmelding teller når den gjelder avgangen (også når den står som kommende, fordi slike meldinger ofte
-gjelder fra avgangstiden), eller når den er aktiv og gjelder hele linjen (uten bestemte holdeplasser). Meldinger på enkelte holdeplasser teller ikke.
+gjelder fra avgangstiden), eller når den er aktiv og gjelder hele linjen: uten holdeplasser, eller med alle holdeplassene på linjen (Ruter legger ofte inn alle,
+f.eks. «Linje 75C er innstilt»). Meldinger på bare noen av holdeplassene teller ikke.
 I Arbeidsvisning kan du klikke på varselet for å se hvorfor, kjøretøy, tur-ID og stoppene.
 Grensene endres øverst i `server.py` (`MISS_FOLLOWUP_MIN`, `MISS_ACUTE_MIN`, `CANCEL_AHEAD_MIN`, `NORT_CHECK_SECONDS`).
 

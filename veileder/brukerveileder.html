@@ -189,7 +189,7 @@
     de viktigste først, og stripa viser hvor mange som er dempet. Viktigst er avganger uten sanntid, så meldinger som ikke stemmer med sanntid, så innstilte avganger,
     så avganger som ikke har startet over 20 min etter planen, så 15–20 min forsinket til start. Minst viktig er «rekker trolig ikke neste tur». Valget huskes i nettleseren. På en storskjerm kan du også legge <code>?varsler=dempet</code> til adressen.</p>
   <p>Varselet forsvinner av seg selv når avgangen starter, får sanntid, får en avviksmelding, eller er ferdig etter planen.
-    En melding teller når den gjelder avgangen, eller når den er aktiv og gjelder hele linjen. En melding på bare enkelte holdeplasser teller ikke.</p>
+    En melding teller når den gjelder avgangen, eller når den er aktiv og gjelder hele linjen (uten holdeplasser, eller med alle holdeplassene på linjen). En melding på bare noen av holdeplassene teller ikke.</p>
 
   <h3>Meldinger som ikke stemmer med sanntid</h3>
   <p>Gjelder meldinger om én bestemt avgang, for eksempel «Avgangen er ca. 10 minutter forsinket». Dashbordet leser forsinkelsen ut av
@@ -203,6 +203,9 @@
     <tr><td><b>Kjører likevel</b></td><td>Meldingen sier innstilt, men avgangen har passert stopp.</td></tr>
   </table>
   <p>«Stemmer ikke» og «Kjørt inn» sjekkes først når avgangen har passert minst ett stopp. Før start er sanntiden som regel bare rutetiden.</p>
+  <p>Sier meldingen <b>mer</b> forsinkelse enn sanntiden viser, venter dashbordet med varselet de første 15 minuttene etter at meldingen er laget eller endret,
+    og så lenge forsinkelsen øker. En buss som står og venter, for eksempel på strøing, blir mer og mer forsinket, men sanntiden henger etter.
+    Da kan meldingen godt stemme. Sier meldingen <b>mindre</b> enn sanntiden, varsles det med en gang.</p>
   <div class="box tip"><h4>Hva gjør jeg med et varsel?</h4>
     <p>Klikk på varselet i Arbeidsvisning for å se hvorfor det kom, med kjøretøy, tur-ID og stoppemønster. Sjekk saken i interne verktøy og med operatør
       før du oppretter, endrer eller avslutter en melding.</p></div>

@@ -1217,7 +1217,7 @@ function renderInfoDrawer(el) {
         "<b>Ingen sanntid:</b> minst 15 min etter planlagt avgang har avgangen fortsatt ingen sanntid, på en linje som ellers sender sanntid. Bussen kjører ikke, eller er ikke logget på vognløpet. Sjekkes hvert 2. minutt.",
         "<b>Følg opp med operatør</b> fram til 20 min etter planlagt avgang, deretter <b>Mangler avviksmelding</b> (mørkere rødt). Innstilte avganger står alltid som «Mangler avviksmelding».",
         "Varselet forsvinner når avgangen starter, får sanntid, får en avviksmelding eller er ferdig etter planen.",
-        "Som avviksmelding teller en melding på <b>avgangen</b> (også om den ikke har startet ennå), eller en aktiv melding på <b>hele linjen</b>.",
+        "Som avviksmelding teller en melding på <b>avgangen</b> (også om den ikke har startet ennå), eller en aktiv melding på <b>hele linjen</b>: uten holdeplasser, eller med alle holdeplassene på linjen.",
       ])}
       ${sec("⚠ Rekker trolig ikke neste tur (lilla boks)", [
         "Når en buss er logget på, står kjøretøyet også på turene det skal kjøre etterpå (ca. 30 min fram). Kjører bussen nå en tur som ventes fram <b>minst 20 min etter</b> at neste tur skal gå, varsles neste tur.",
@@ -1228,6 +1228,7 @@ function renderInfoDrawer(el) {
         "Gjelder aktive meldinger om én bestemt avgang:",
         "<b>Kjørt inn:</b> meldingen sier minst 3 min forsinket, men avgangen er nå under 3 min forsinket.",
         "<b>Sanntid X min:</b> meldingen oppgir en forsinkelse som avviker fra sanntid med minst 5 min og minst 40 %.",
+        "Sier meldingen <b>mer</b> forsinkelse enn sanntid viser (kjørt inn eller lavere sanntid), ventes det med varselet de første 15 min etter at meldingen er opprettet eller endret, og så lenge forsinkelsen øker (minst 3 min siste 10 min). Meldingen kan da være et varsel om det som kommer, f.eks. en buss som står og venter. Sier meldingen mindre enn sanntid, varsles det med en gang.",
         "<b>Kansellert:</b> meldingen sier forsinket, men avgangen er innstilt.",
         "<b>Kjører likevel:</b> meldingen sier innstilt, men avgangen har passert stopp. Nevner meldingen holdeplasser, teller bare de.",
         "<b>Ferdig kjørt:</b> avgangen har kjørt siste stopp, men meldingen er fortsatt aktiv.",
@@ -1235,7 +1236,7 @@ function renderInfoDrawer(el) {
       ])}
       ${sec("Dette fanges ikke opp – og verdt å vite", [
         "Forsinkelser <b>underveis</b>: når avgangen har startet, varsles den ikke lenger (bare «Stemmer ikke med sanntid» hvis den har en melding, og «Rekker trolig ikke neste tur»).",
-        "Avganger som har en melding bare på en <b>holdeplass</b>, ikke på avgangen eller linjen, regnes som uten melding og kan derfor få varsel.",
+        "Avganger som bare har en melding på <b>noen holdeplasser</b> på linjen (ikke alle), og ikke på avgangen, regnes som uten melding og kan derfor få varsel.",
         "En buss som kjører, men på <b>feil vognløp</b>, kan ikke ses direkte: Entur har ingen kjøretøyposisjoner for Ruter. Det vi ser er at avgangen mangler sanntid.",
         "Linjer som ikke sender sanntid i det hele tatt, og avganger uten sanntid mer enn 90 min etter planlagt avgang.",
         "Avganger som kjører <b>for tidlig</b>, og meldinger om holdeplasser eller omkjøringer uten en bestemt avgang.",

@@ -55,6 +55,12 @@ WINDOW_MINUTES = 60    # punktlighet regnes over passeringer siste time
 RT_CAUGHT_UP_MIN = 3      # "kjørt inn": meldingen sier forsinket, men sanntid viser under 3 min
 RT_MISMATCH_MIN = 5       # "stemmer ikke": avvik på minst 5 min ...
 RT_MISMATCH_SHARE = 0.4   # ... og minst 40 % av forsinkelsen meldingen oppgir
+# Meldinger som oppgir MER forsinkelse enn sanntid viser (kjørt inn / sanntid lavere) varsles ikke når meldingen kan være et
+# varsel om det som kommer: f.eks. en buss som står og venter (strøing), der sanntiden henger etter og forsinkelsen vokser.
+RT_FRESH_MIN = 15         # ... de første 15 min etter at meldingen er opprettet eller sist endret
+RT_GROWING_WINDOW_MIN = 10  # ... eller når forsinkelsen har økt med minst RT_GROWING_MIN min de siste 10 min
+RT_GROWING_MIN = 3
+delay_hist = {}           # tur-id -> [(tid, forsinkelse)] siste RT_GROWING_WINDOW_MIN min (bare i minnet)
 
 # Avganger som mangler avviksmelding
 MISS_FOLLOWUP_MIN = 15    # forsinket til start minst så mye: "Følg opp med operatør"
@@ -873,12 +879,17 @@ def check_realtime(et_xml, situations, now):
     Sammenligner meldinger som gjelder én bestemt avgang med sanntid (SIRI-ET):
       caughtup  - meldingen sier forsinket, men avgangen er nå under RT_CAUGHT_UP_MIN min forsinket
       mismatch  - forsinkelsen i meldingen avviker tydelig fra sanntid
+    Sier meldingen MER enn sanntid, varsles det ikke de første RT_FRESH_MIN min etter at meldingen ble opprettet/endret,
+    eller mens forsinkelsen øker (minst RT_GROWING_MIN min siste RT_GROWING_WINDOW_MIN min). Sier den mindre, varsles det med en gang.
       finished  - avgangen har kjørt siste stopp, men meldingen er fortsatt aktiv
       cancelled - avgangen er innstilt, men meldingen sier bare forsinket
       runs      - meldingen sier innstilt, men avgangen har passert (berørte) stopp
     """
     root = ET.fromstring(et_xml)
     index = {}
+    window = now - timedelta(minutes=RT_GROWING_WINDOW_MIN)
+    for ref in [r for r, h in delay_hist.items() if not h or h[-1][0] < window]:
+        del delay_hist[ref]   # turer som ikke er sjekket på en stund
     for evj in root.iter(NS + "EstimatedVehicleJourney"):
         ref = evj.find(f"{NS}FramedVehicleJourneyRef/{NS}DatedVehicleJourneyRef")
         if ref is not None and ref.text:
@@ -955,7 +966,15 @@ def check_realtime(et_xml, situations, now):
                           text="Ferdig kjørt: avgangen har kjørt siste stopp, men meldingen er fortsatt aktiv")
             elif stated is not None and delay is not None and rec and not finished:
                 # bare når avgangen har passert minst ett stopp: før start er "forventet" som regel bare rutetiden
-                if delay < RT_CAUGHT_UP_MIN <= stated:
+                h = delay_hist.setdefault(j["ref"], [])
+                h.append((now, delay))
+                h[:] = [x for x in h if x[0] >= window]
+                growing = delay - min(d for _, d in h) >= RT_GROWING_MIN      # bussen mister fortsatt tid
+                changed = [t for t in (parse_time(sit.get("created")), parse_time(sit.get("versioned"))) if t]
+                fresh = bool(changed) and now - max(changed) < timedelta(minutes=RT_FRESH_MIN)
+                if delay < stated and (growing or fresh):
+                    pass   # meldingen sier mer enn sanntid ennå viser, og kan godt ende med å stemme: vent
+                elif delay < RT_CAUGHT_UP_MIN <= stated:
                     rt.update(flag="caughtup", short=f"kjørt inn · {delay:.0f} min",
                               text=f"Kjørt inn: {delay:.0f} min forsinket nå – meldingen sier ca. {stated} min")
                 elif abs(delay - stated) >= max(RT_MISMATCH_MIN, RT_MISMATCH_SHARE * stated):
@@ -976,14 +995,17 @@ rt_lines = set()       # linjer som har sendt sanntid (bare de sjekkes for "inge
 
 def covered_by_message(situations):
     """Avganger og linjer som har en avviksmelding: meldinger på avgangen (aktive eller kommende – de gjelder ofte først
-    fra avgangstiden), eller aktive meldinger på hele linjen (uten holdeplasser)."""
+    fra avgangstiden), eller aktive meldinger på hele linjen. En linjemelding gjelder hele linjen når den
+      1. ikke har holdeplasser, eller
+      2. har alle holdeplassene på linjen (wholeLine). Ruter legger ofte inn alle holdeplassene, f.eks. «Linje 75C er innstilt».
+    En melding på bare noen holdeplasser (f.eks. én stengt holdeplass) dekker ikke avgangene."""
     journeys, lines = set(), set()
     for sit in situations:
         for j in sit.get("journeys") or []:
             journeys.add(j["ref"])
-        if sit["status"] != "active":
+        if sit["status"] != "active" or sit.get("journeys"):
             continue
-        if not sit.get("quays") and not sit.get("journeys"):
+        if not sit.get("quays") or sit.get("wholeLine"):
             lines |= {l["code"] for l in sit["lines"]}
     return journeys, lines
 
