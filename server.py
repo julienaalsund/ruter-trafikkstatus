@@ -292,7 +292,7 @@ CLICK_SOURCES = ["red", "purple", "new", "end", "start", "wide", "none", "top", 
 RL_SOURCES = ("rl_list", "rl_red", "rl_drawer")   # klikk på RuterLogg-lenker: i raden i et felt, i den røde stripa, i detaljpanelet
 NOT_MSG = ("punct", "info", "feedback") + RL_SOURCES   # klikk som ikke åpner et avvik
 usage_lock = threading.Lock()
-usage = {"day": None, "today": None, "history": {}, "dirty": False, "savedGist": 0.0}
+usage = {"day": None, "today": None, "history": {}, "seen": {}, "reviews": [], "dirty": False, "savedGist": 0.0}
 
 
 def oslo_day(dt):
@@ -325,13 +325,15 @@ def day_summary(d):
 def usage_json():
     t = usage["today"]
     return {"day": usage["day"], "today": {k: sorted(v) if isinstance(v, set) else v for k, v in t.items()} if t else None,
-            "history": usage["history"]}
+            "history": usage["history"], "seen": usage["seen"], "reviews": usage["reviews"]}
 
 
 def usage_restore(d):
     if not isinstance(d, dict) or not isinstance(d.get("history", {}), dict):
         return False
     usage["history"] = dict(d.get("history") or {})
+    usage["seen"] = dict(d.get("seen") or {})
+    usage["reviews"] = list(d.get("reviews") or [])
     usage["day"], usage["today"] = d.get("day"), None
     if d.get("today"):
         t = empty_day()
@@ -464,6 +466,98 @@ def usage_csv():
     return "\r\n".join(rows) + "\r\n"
 
 
+# ---------------------------------------------------------------- «sett»-markering av varsler (felles for alle brukere)
+# Et varsel i den røde eller lilla stripa kan markeres som sett, med grunn og kort kommentar. Det skjules da for alle (også Storskjerm)
+# og vises under «Sett». Hver markering logges til «Vurderte varsler» på /statistikk, med teksten på varselet og hvor lenge det
+# hadde stått før noen markerte det. Det lagres ikke hvem som markerte. Lagres sammen med bruksstatistikken (fil og gist).
+#   nøkler: "miss:<tur-id>" (mangler melding / følg opp / neste tur) og "rt:<meldings-id>" (stemmer ikke med sanntid)
+SEEN_REASONS = {"operator": "Snakket med operatør", "coming": "Melding kommer", "noneed": "Trenger ikke melding", "other": "Annet", "": ""}
+SEEN_COMMENT_MAX = 200
+SEEN_GONE_KEEP = timedelta(hours=2)    # markeringen beholdes så lenge etter at varselet forsvant (om det kommer tilbake)
+REVIEWS_KEEP = timedelta(days=90)
+alert_first = {}                       # varselnøkkel -> første gang serveren så varselet (ISO), bare i minnet
+
+
+def clean_text(s, n):
+    return re.sub(r"[\x00-\x1f\x7f]+", " ", str(s or "")).strip()[:n]
+
+
+def alert_keys_tick(missing, situations, now):
+    """Fra hver henting: når hvert varsel først ble sett, og opprydding i markeringer for varsler som er borte."""
+    keys = {"miss:" + m["ref"] for m in missing} | {"rt:" + s["id"] for s in situations if s.get("rtFlag")}
+    iso = now.isoformat()
+    for k in keys:
+        alert_first.setdefault(k, iso)
+    for k in [k for k in alert_first if k not in keys]:
+        del alert_first[k]
+    with usage_lock:
+        for k, v in list(usage["seen"].items()):
+            if k in keys:
+                v.pop("goneAt", None)
+            elif not v.get("goneAt"):
+                v["goneAt"] = iso
+            elif now - parse_time(v["goneAt"]) > SEEN_GONE_KEEP:
+                del usage["seen"][k]
+        cut = now - REVIEWS_KEEP
+        usage["reviews"] = [r for r in usage["reviews"] if (parse_time(r.get("at")) or now) >= cut]
+        usage["dirty"] = True
+
+
+def seen_mark(ev):
+    key = clean_text(ev.get("key"), 160)
+    if not re.fullmatch(r"(miss|rt):[\w:.\-]+", key):
+        return False
+    reason = ev.get("reason") if ev.get("reason") in SEEN_REASONS else ""
+    comment = clean_text(ev.get("comment"), SEEN_COMMENT_MAX)
+    info = ev.get("info") if isinstance(ev.get("info"), dict) else {}
+    now = datetime.now(timezone.utc)
+    first = alert_first.get(key)
+    entry = {"at": now.isoformat(), "key": key, "reason": reason, "comment": comment, "alertAt": first,
+             "minutes": round((now - parse_time(first)).total_seconds() / 60) if first else None,
+             **{k: clean_text(info.get(k), 200) for k in ("type", "line", "dep", "text")}}
+    with usage_lock:
+        usage["seen"][key] = {"at": entry["at"], "reason": reason, "comment": comment}
+        usage["reviews"].append(entry)
+        usage["dirty"] = True
+    return True
+
+
+def seen_undo(ev):
+    key = clean_text(ev.get("key"), 160)
+    with usage_lock:
+        if usage["seen"].pop(key, None) is None:
+            return False
+        for r in reversed(usage["reviews"]):
+            if r.get("key") == key and not r.get("undoneAt"):
+                r["undoneAt"] = datetime.now(timezone.utc).isoformat()   # «Vis igjen»: markeringen angres, men blir stående i loggen
+                break
+        usage["dirty"] = True
+    return True
+
+
+def seen_public():
+    with usage_lock:
+        return {k: {"at": v["at"], "reason": v["reason"], "reasonText": SEEN_REASONS.get(v["reason"], ""), "comment": v["comment"]}
+                for k, v in usage["seen"].items()}
+
+
+def reviews_csv():
+    rows = ["markert;varsel_kom;minutter_til_markert;type;linje;avgang;varseltekst;grunn;kommentar;angret"]
+    q = lambda x: '"' + str(x or "").replace('"', '""') + '"'
+    def local(x):   # norsk tid, «YYYY-MM-DD HH:MM»
+        t = parse_time(x)
+        if not t:
+            return ""
+        d, m = oslo_day(t)
+        return f"{d} {m // 60:02d}:{m % 60:02d}"
+    for r in usage["reviews"]:
+        rows.append(";".join([local(r.get("at")), local(r.get("alertAt")),
+                              str(r.get("minutes") if r.get("minutes") is not None else ""), q(r.get("type")), q(r.get("line")),
+                              q(r.get("dep")), q(r.get("text")), q(SEEN_REASONS.get(r.get("reason"), "")), q(r.get("comment")),
+                              "ja" if r.get("undoneAt") else ""]))
+    return "\r\n".join(rows) + "\r\n"
+
+
 def stats_snapshot():
     """Til /statistikk: nå (fra siste henting), bruk i dag og bruk dag for dag (nyeste først)."""
     d = state["data"] or {}
@@ -481,7 +575,9 @@ def stats_snapshot():
     with usage_lock:
         today = {"day": usage["day"], **day_summary(usage["today"])} if usage["today"] else None
         hist = [{"day": k, **v} for k, v in sorted(usage["history"].items(), reverse=True)]
-    return {"now": now, "today": today, "history": hist, "gist": bool(GIST_TOKEN and GIST_ID), "error": state["error"]}
+        cut = (datetime.now(timezone.utc) - timedelta(days=30)).isoformat()
+        reviews = [dict(r, reasonText=SEEN_REASONS.get(r.get("reason"), "")) for r in usage["reviews"] if r.get("at", "") >= cut][::-1]
+    return {"now": now, "today": today, "history": hist, "reviews": reviews, "gist": bool(GIST_TOKEN and GIST_ID), "error": state["error"]}
 
 
 line_stops_cache = {}  # linje-id -> (hentet-tid, sett med holdeplassnavn)
@@ -1241,6 +1337,7 @@ def build():
     mark_connect_bus(situations, sx_xml, now)
     missing = missing_messages(et_xml, situations, now)
     usage_tick(situations, now)
+    alert_keys_tick(missing, situations, now)
 
     active = [s for s in situations if s["status"] == "active"]
     upcoming = [s for s in situations if s["status"] == "upcoming"]
@@ -1394,6 +1491,18 @@ class Handler(SimpleHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_POST(self):
+        if urllib.parse.urlparse(self.path).path in ("/api/seen", "/api/unseen"):   # «sett»-markering av varsler
+            if not self.logged_in():
+                return self.send_json({"error": "login"}, 401)
+            n = min(int(self.headers.get("Content-Length") or 0), 4096)
+            try:
+                ev = json.loads(self.rfile.read(n).decode("utf-8", "replace") or "{}")
+            except ValueError:
+                ev = {}
+            ok = isinstance(ev, dict) and (seen_mark(ev) if self.path.startswith("/api/seen") else seen_undo(ev))
+            if ok:
+                threading.Thread(target=usage_save, daemon=True).start()
+            return self.send_json({"ok": bool(ok), "seen": seen_public()}, 200 if ok else 400)
         if urllib.parse.urlparse(self.path).path == "/api/event":   # bruksstatistikk: klikk fra Arbeidsvisning
             if not self.logged_in():
                 return self.send_json({"error": "login"}, 401)
@@ -1451,11 +1560,12 @@ class Handler(SimpleHTTPRequestHandler):
                 self.end_headers()
                 self.wfile.write(body)
                 return
+            reviews = (urllib.parse.parse_qs(url.query).get("type") or [""])[0] == "vurderinger"   # ?type=vurderinger: vurderte varsler
             with usage_lock:
-                body = ("\ufeff" + usage_csv()).encode("utf-8")
+                body = ("\ufeff" + (reviews_csv() if reviews else usage_csv())).encode("utf-8")
             self.send_response(200)
             self.send_header("Content-Type", "text/csv; charset=utf-8")
-            self.send_header("Content-Disposition", "attachment; filename=bruk_per_dag.csv")
+            self.send_header("Content-Disposition", f"attachment; filename={'vurderte_varsler' if reviews else 'bruk_per_dag'}.csv")
             self.send_header("Cache-Control", "no-store")
             self.end_headers()
             self.wfile.write(body)
@@ -1491,7 +1601,7 @@ class Handler(SimpleHTTPRequestHandler):
             return self.send_json({"data": d} if d else {"error": "turen finnes ikke i siste time"}, 200 if d else 404)
         if self.path.startswith("/api/data"):
             usage_seen((qs.get("b") or [""])[0], (qs.get("m") or [""])[0])   # bruksstatistikk: nettleser og visning
-            body = json.dumps({"data": state["data"], "error": state["error"]}, ensure_ascii=False).encode()
+            body = json.dumps({"data": state["data"], "error": state["error"], "seen": seen_public()}, ensure_ascii=False).encode()
             self.send_response(200)
             self.send_header("Content-Type", "application/json; charset=utf-8")
             self.send_header("Cache-Control", "no-store")

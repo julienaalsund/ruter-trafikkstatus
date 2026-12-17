@@ -56,6 +56,10 @@
   th:first-child, td:first-child { text-align: left; }
   tr.today td { font-weight: 600; background: #f3f6fb; }
   .tablewrap { overflow-x: auto; }
+  table.rev td { text-align: left; white-space: normal; vertical-align: top; }
+  table.rev th { text-align: left; }
+  table.rev td.num, table.rev th.num { text-align: right; white-space: nowrap; }
+  table.rev .undone td { color: var(--muted); text-decoration: line-through; }
   @media print { header a.btn { display: none; } body { background: #fff; } section.card { break-inside: avoid; } }
 </style>
 </head>
@@ -65,6 +69,7 @@
   <span class="muted" id="upd">Henter …</span>
   <div class="spacer"></div>
   <a class="btn" href="/statistikk.csv">Last ned bruk (CSV)</a>
+  <a class="btn" href="/statistikk.csv?type=vurderinger">Vurderte varsler (CSV)</a>
   <a class="btn" href="/">Til dashbordet</a>
 </header>
 <main>
@@ -105,6 +110,12 @@
     <h2>Bruk dag for dag</h2>
     <div class="sub">Siste 30 dager · i dag vises lysere fordi dagen ikke er ferdig</div>
     <div id="hist"></div>
+  </section>
+
+  <section class="card">
+    <h2>Vurderte varsler</h2>
+    <div class="sub">Varsler som er markert som sett i Arbeidsvisning, siste 30 dager · hvem som markerte lagres ikke</div>
+    <div id="reviews"></div>
   </section>
 </main>
 <div id="tip"></div>
@@ -242,11 +253,38 @@ function render(d) {
       "Historikken lagres bare på serveren. På Render forsvinner den når tjenesten sover eller starter på nytt (sett opp GIST_TOKEN og GIST_ID)."}</p>`;
 }
 
+// Vurderte varsler: oppsummering per type og grunn, og liste dag for dag
+function renderReviews(list) {
+  if (!list.length) { $("reviews").innerHTML = `<p class="note" style="margin:0">Ingen varsler er markert som sett ennå.</p>`; return; }
+  const valid = list.filter(r => !r.undoneAt);
+  const count = key => Object.entries(valid.reduce((o, r) => (o[r[key] || "–"] = (o[r[key] || "–"] || 0) + 1, o), {})).sort((a, b) => b[1] - a[1]);
+  const mins = valid.map(r => r.minutes).filter(x => x != null).sort((a, b) => a - b);
+  const median = mins.length ? mins[Math.floor(mins.length / 2)] : null;
+  const sumTbl = (title, rows) => `<div><h3>${title}</h3><table class="rev">${rows.map(([k, n]) => `<tr><td>${esc(k)}</td><td class="num">${n}</td></tr>`).join("")}</table></div>`;
+  const clock = x => x ? new Date(x).toLocaleTimeString("nb-NO", {timeZone: "Europe/Oslo", hour: "2-digit", minute: "2-digit"}) : "–";
+  const byDay = {};
+  const dayOf = x => new Date(x).toLocaleDateString("sv-SE", {timeZone: "Europe/Oslo"});   // YYYY-MM-DD i norsk tid
+  for (const r of list) (byDay[dayOf(r.at)] = byDay[dayOf(r.at)] || []).push(r);
+  $("reviews").innerHTML = `<div class="tiles" style="margin-bottom:16px">
+      ${tile("Markert som sett", valid.length, "siste 30 dager")}
+      ${tile("Tid til vurdert", median == null ? "–" : hm(median), "median fra varsel til markert")}
+      ${tile("Med kommentar", valid.filter(r => r.comment).length)}
+    </div>
+    <div class="two">${sumTbl("Per type", count("type"))}${sumTbl("Per grunn", count("reasonText").map(([k, n]) => [k === "–" ? "Uten grunn" : k, n]))}</div>
+    ${Object.entries(byDay).map(([day, rows]) => `<h3 style="margin-top:20px">${esc(fmtDay(day, true))}</h3><div class="tablewrap"><table class="rev">
+      <tr><th>Markert</th><th>Type</th><th>Linje</th><th>Avgang / melding</th><th>Varselet</th><th>Grunn</th><th>Kommentar</th><th class="num">Min til vurdert</th></tr>
+      ${rows.map(r => `<tr class="${r.undoneAt ? "undone" : ""}" ${r.undoneAt ? `title="Angret kl. ${clock(r.undoneAt)}"` : ""}><td>${clock(r.at)}</td><td>${esc(r.type)}</td><td>${esc(r.line)}</td><td>${esc(r.dep)}</td>
+        <td>${esc(r.text)}</td><td>${esc(r.reasonText || "–")}</td><td>${esc(r.comment || "")}</td><td class="num">${r.minutes ?? "–"}</td></tr>`).join("")}
+    </table></div>`).join("")}
+    <p class="note">«Min til vurdert» = minutter fra varselet dukket opp til noen markerte det. Gjennomstreket = markeringen ble angret («Vis igjen»).</p>`;
+}
+
 async function load() {
   try {
     const r = await fetch("/api/stats", {cache: "no-store"});
     if (r.status === 401) { location.href = "/login#statistikk"; return; }
-    render((await r.json()).data);
+    const d = (await r.json()).data;
+    render(d); renderReviews(d.reviews || []);
   } catch (e) {
     $("err").style.display = ""; $("err").textContent = "Mistet kontakt med serveren. Prøver igjen om et minutt.";
   }

@@ -240,6 +240,19 @@
     <dt>Ønske</dt><dd>Brukeren innså at dagstallene <q>kun er korrekte hvis siden er oppe til enhver tid</q>. Å holde tjenesten våken ble valgt bort for å <q>spare de 750 timene til at flere kan bruke det</q>. I stedet: tallene nederst skal vise akkurat nå, og statistikksiden skal vise <b>bruken</b>: hvor lenge siden er oppe, unike nettlesere, og hvor det klikkes, også på API-meldinger sammenlignet med andre.</dd>
     <dt>Valg</dt><dd>Tallene nederst og API-telleren regnes igjen ut fra åpne meldinger. Statistikksiden viser «nå» og bruk per dag. Hver nettleser får en tilfeldig, anonym ID, og serveren lagrer bare en hash av den. Klikk telles per sted: rød og lilla stripe, de tre feltene, «I rute», Om varslene og Tilbakemelding. Historikken kan lagres i en GitHub Gist, som ikke bruker Render-timer.</dd>
     <dt>Funnet</dt><dd>Tall som bare gjelder når serveren er våken, egner seg for å måle bruk, men ikke for driftsstatistikk. <b>Driftsstatistikk krever en tjeneste som alltid kjører</b>, internt eller betalt. Klikkdataene kan vise hvilke deler av dashbordet som faktisk brukes, og er nyttige før det bygges internt.</dd></dl></div>
+  <div class="day">17. desember – tilbakemeldinger fra drift og «sett»-markering</div>
+  <div class="chg"><span class="c">ikke committet</span><div class="t">Linjemelding med alle holdeplassene teller som melding på hele linjen</div><dl>
+    <dt>Ønske</dt><dd>Linje 75C fikk varsel på en avgang, selv om det var opprettet en innstilling av hele linjen.</dd>
+    <dt>Valg</dt><dd>Meldingen hadde alle de 8 holdeplassene på linjen, og regnes nå som en melding på hele linjen. En melding uten holdeplasser teller som før. Et tredje forslag, at en melding på startholdeplassen skulle være nok, ble ikke valgt.</dd>
+    <dt>Funnet</dt><dd>Meldinger på hele linjen lages ofte med holdeplassene fylt ut. <b>Om en melding gjelder hele linjen, må avgjøres ut fra holdeplassene, ikke bare ut fra om de mangler.</b></dd></dl></div>
+  <div class="chg"><span class="c">ikke committet</span><div class="t">Vent med «stemmer ikke med sanntid» når meldingen er et varsel om det som kommer</div><dl>
+    <dt>Ønske</dt><dd>En avgang på linje 3652 hadde meldingen «ca. 45 minutter forsinket», mens sanntiden viste 17 min, og det kom varsel.</dd>
+    <dt>Valg</dt><dd>Sier meldingen <b>mer</b> forsinkelse enn sanntid, ventes det de første 15 min etter at meldingen er opprettet eller endret, og så lenge forsinkelsen øker med minst 3 min på 10 min. Sier meldingen mindre, varsles det med en gang.</dd>
+    <dt>Funnet</dt><dd>Operatørene melder ofte forventet forsinkelse <b>før</b> sanntiden viser den, for eksempel når bussen står og venter. Sanntid henger etter, så et avvik er ikke alltid en feil i meldingen.</dd></dl></div>
+  <div class="chg"><span class="c">ikke committet</span><div class="t">Markere varsler som sett, med grunn og kommentar</div><dl>
+    <dt>Ønske</dt><dd>Kunne markere et varsel som «sett», så det fjernes fra den røde og lilla stripa, med en skjult linje for sette varsler og en kort forklaring andre kan se. Kommentarene skulle lagres i statistikken, sammen med det som sto i varselet.</dd>
+    <dt>Valg</dt><dd>Markeringen er <b>felles for alle og anonym</b>, og skjuler varselet også på Storskjerm («✓ N sett»). ✓ når musa er over varselet, eller en boks i detaljpanelet med grunnene Snakket med operatør, Melding kommer, Trenger ikke melding og Annet, og en kommentar på maks 200 tegn. «✓ Sett (N)» i en egen grå stripe nederst i Arbeidsvisning, under alle varsellinjene, og «Vis igjen» for å angre. Markeringen gjelder så lenge varselet finnes, også om det blir mer alvorlig. Statistikksiden fikk «Vurderte varsler» per dag, per type og per grunn, med tid fra varsel til markert, og en egen CSV.</dd>
+    <dt>Funnet</dt><dd>Delt status krever lagring som overlever omstart. Gisten for bruksstatistikken holder for et lite antall markeringer, men et internt system bør ha en database. <b>Loggen over vurderte varsler kan vise hvor ofte varslene er nyttige</b>, og hvilke regler som gir støy.</dd></dl></div>
 </section>
 
 <section>
@@ -302,7 +315,7 @@
     <li><b>«Hele linjen» i stedet for antall holdeplasser</b>: forkastet, fordi tallet skal vise det kunden ser.</li>
     <li><b>Eget felt for sanntidsvarsler</b>: byttet ut med den røde stripa. <b>ⓘ i stripa</b>: fjernet.</li>
     <li><b>Kopiknapp for RL</b>: byttet ut med lenke. <b>Brukernavn og 30-dagers innlogging</b>: byttet ut med bare passord.</li>
-    <li><b>Felles «sett»-status</b>: forkastet, fordi det krever database.</li>
+    <li><b>Felles «sett»-status</b>: først forkastet, fordi det krever database. Kom likevel 17.12., lagret sammen med bruksstatistikken i gisten.</li>
     <li><b>Merking av alle Connect Bus-meldinger</b>: byttet ut med bare API-meldinger, og navnet ble forkortet til «API».</li>
     <li><b>2, 5 og 10 min grense for neste tur</b>: for mye støy, og 20 min ble valgt.</li>
     <li><b>Varsel for forsinket underveis</b> (minst 20 min): fjernet. Det ga for mange varsler, og det er mindre viktig enn avganger som ikke har startet.</li>

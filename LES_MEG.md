@@ -214,6 +214,20 @@ Forsinkelser **underveis** (avgangen har startet) varsles ikke. Det ble fjernet 
 Varslene sorteres også slik uten demping, så Storskjermens «maks 3 per linje» viser de viktigste. Valget huskes i nettleseren.
 `?varsler=dempet` i adressen (f.eks. `http://localhost:8000/?varsler=dempet`) demper alltid, nyttig for storskjermer.
 
+**Markere varsler som sett** (bare Arbeidsvisning): hold musa over et varsel i den røde eller lilla stripa og klikk **✓**, eller åpne varselet
+og bruk boksen «Vurdert? Marker som sett» med grunn (Snakket med operatør, Melding kommer, Trenger ikke melding, Annet) og en kommentar på maks 200 tegn.
+- Markeringen er **felles for alle**: varselet skjules i stripa på alle skjermer, også Storskjerm, som bare viser «✓ N sett».
+  I Arbeidsvisning ligger sette varsler under «✓ Sett (N)» i en egen grå stripe nederst, under både den røde og den lilla (klikk for å folde ut), med grunn og kommentar.
+- Den gjelder så lenge varselet finnes, også om det blir mer alvorlig. «Vis igjen» i detaljpanelet angrer.
+  Når varselet har vært borte i 2 timer, slettes markeringen.
+- Hvem som markerte lagres **ikke**. Kommentaren er synlig for alle, så det skal ikke skrives navn eller personopplysninger.
+- Nøkler: `miss:<tur-id>` for avganger og `rt:<meldings-id>` for meldinger som ikke stemmer med sanntid. `POST /api/seen` og `POST /api/unseen`
+  (krever innlogging), og `/api/data` sender med `seen`. Markeringene lagres sammen med bruksstatistikken (`usage_stats.json` og gisten).
+- Hver markering logges med tidspunkt, type, linje, avgang, varselteksten, grunn, kommentar og minutter fra varselet kom til det ble markert.
+  Loggen vises under **«Vurderte varsler»** på statistikksiden (siste 30 dager) og kan lastes ned som CSV: `/statistikk.csv?type=vurderinger`
+  (også med `&nokkel=<STATS_KEY>`). Den beholdes i 90 dager. Angrede markeringer står gjennomstreket.
+- «Minutter til markert» regnes fra serveren først så varselet. Har serveren sovet eller startet på nytt, blir tallet for lavt.
+
 - **Rekker trolig ikke neste tur** (egen lilla boks under den røde): når en buss er logget på, står kjøretøyet (`VehicleRef`)
   også på turene det skal kjøre etterpå, ca. 30 min fram. Ventes bussen fram på siste stopp minst 20 min etter at neste tur
   skal gå, varsles neste tur. Klikk på varselet for å se **Nåværende tur** og **Neste tur**, med begge på kartet

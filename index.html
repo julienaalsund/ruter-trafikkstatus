@@ -255,6 +255,26 @@
   .thbtn.dampbtn.on { color: var(--text); background: var(--line); }
   .rtbar .rthid { flex: none; opacity: .75; font-style: italic; white-space: nowrap; }
   body.work .rtbar .rthid[data-undamp] { cursor: pointer; text-decoration: underline; }
+  /* «Sett»: ✓-knapp på varselet (vises når musa er over), «Sett (N)»-linja og boksen i detaljpanelet */
+  .rti .seebtn { all: unset; display: none; flex: none; cursor: pointer; font-weight: 700; font-size: 13px; line-height: 1; padding: 3px 7px; border-radius: 5px; background: var(--box); color: var(--text); }
+  body.work .rti:hover .seebtn { display: inline-block; }
+  .rti .seebtn:hover { background: var(--blue); color: #fff; }
+  .rti .seentag { flex: none; font-size: 12px; opacity: .8; max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* «Sett»-stripa: nøytral grå, nederst under alle varsellinjene (bare Arbeidsvisning) */
+  .rtbar.seenbar { background: var(--panel); border-color: var(--line); color: var(--text); }
+  .seenbar .rti, .seenbar .rti.acute { background: var(--row); color: var(--text); font-weight: 400; }
+  body.work .seenbar .rti:hover, body.work .seenbar .rti.acute:hover { background: var(--line); }
+  body.work .seenbar .rti.sel { outline-color: var(--text); }
+  .seenbar .seenh { opacity: .85; }
+  body.work .rtbar .seenh { cursor: pointer; user-select: none; }
+  #drawer .seebox .seereasons { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 8px; }
+  #drawer .seebox button { all: unset; cursor: pointer; font-size: 13px; font-weight: 600; padding: 5px 11px; border-radius: 7px; background: var(--chip); color: var(--text); }
+  #drawer .seebox button:hover { background: var(--hover2); }
+  #drawer .seebox .seereason.on { background: var(--blue); color: #fff; }
+  #drawer .seebox .pri { background: var(--blue); color: #fff; }
+  #drawer .seebox .pri:hover { filter: brightness(1.1); background: var(--blue); }
+  #drawer .seebox textarea { width: 100%; box-sizing: border-box; font: inherit; font-size: 14px; padding: 6px 8px; border-radius: 6px; border: 1px solid var(--line); background: var(--panel); color: var(--text); resize: vertical; }
+  #drawer .seebox .seecomment { font-style: italic; margin: 4px 0; }
   /* Tilbakemelding (bare i Arbeidsvisning) */
   #drawer .fb .who { font-size: 17px; font-weight: 600; }
   #drawer .fb .mail { color: var(--blue); }
@@ -414,6 +434,7 @@
     <section class="cards" id="cards"></section>
     <section class="rtbar" id="rtBar" style="display:none"></section>
     <section class="rtbar ntbar" id="ntBar" style="display:none"></section>
+    <section class="rtbar seenbar" id="seenBar" style="display:none"></section>
     <section class="grid">
       <div class="panel" style="--accent:var(--purple)"><h2><span id="newTitle">Sist opprettet</span> <span class="hint">nyeste først</span><span class="nav" id="nvNew"></span></h2><div class="list" id="vNew"></div><div class="total" id="tNew"></div></div>
       <div class="panel" style="--accent:var(--orange)"><h2><span id="endTitle">Avsluttes snarest</span> <span class="hint">pågående</span><span class="nav" id="nvEnd"></span></h2><div class="list" id="vEnd"></div><div class="total" id="tEnd"></div></div>
@@ -811,28 +832,45 @@ function renderViews() {
   // Storskjerm viser maks BAR_MAX varsler, Arbeidsvisning alle (og der kan de klikkes på).
   const rtList = all.filter(s => s.rtFlag);
   const sel = id => work && id === selectedId ? " sel" : "";
-  const missChip = (m, cls) => `<span class="rti${cls}${sel("miss:" + m.ref)}" data-id="miss:${esc(m.ref)}">${m.line ? badge(m.line) : ""}<span class="rtt">${esc(missText(m))}</span></span>`;
+  // ✓ på varselet (vises når musa er over, bare Arbeidsvisning): markerer som sett uten kommentar
+  const seeBtn = key => work ? `<button class="seebtn" data-see="${esc(key)}" title="Marker som sett (skjules for alle)">✓</button>` : "";
+  const seenTag = key => { const v = seenMap[key]; return v ? `<span class="seentag">✓ ${esc(v.reasonText || "sett")}${v.comment ? `: ${esc(v.comment)}` : ""}</span>` : ""; };
+  const missChip = (m, cls, key) => `<span class="rti${cls}${sel("miss:" + m.ref)}" data-id="miss:${esc(m.ref)}">${m.line ? badge(m.line) : ""}<span class="rtt">${esc(missText(m))}</span>${seenTag(key)}${seenMap[key] ? "" : seeBtn(key)}</span>`;
   // Alle varsler med viktighet (tier 0 = viktigst). Sorteres viktigst først, innen samme nivå størst forsinkelse først.
+  alertInfo = {};
   const alerts = [
-    ...(data.missing || []).map(m => ({
-      g: m.kind === "nexttrip" ? "nexttrip" : m.level === "missing" ? "Mangler avviksmelding" : "Følg opp med operatør",
-      tier: alertTier(m), delay: m.delay || 0,
-      html: missChip(m, m.level === "missing" ? " acute" : ""),
-    })),
-    ...rtList.map(s => ({ g: "Stemmer ikke med sanntid", tier: 1, delay: 0,
-      html: `<span class="rti${sel(s.id)}" data-id="${esc(s.id)}" title="${esc(s.summary)}">${badges(s.lines, 2)}<b>${esc(s.rtFlag.short)}</b><span class="rtt">${esc(s.rtFlag.text.replace(/^[^:]+:\s*/, ""))}</span>${rlLink(s)}</span>` })),
+    ...(data.missing || []).map(m => {
+      const key = "miss:" + m.ref, g = m.kind === "nexttrip" ? "nexttrip" : m.level === "missing" ? "Mangler avviksmelding" : "Følg opp med operatør";
+      alertInfo[key] = {type: g === "nexttrip" ? "Rekker trolig ikke neste tur" : g, line: m.line?.code || "", dep: m.dep ? `kl. ${hm(new Date(m.dep))} fra ${m.from || "?"}` : "", text: missText(m)};
+      return {g, key, tier: alertTier(m), delay: m.delay || 0, html: missChip(m, m.level === "missing" ? " acute" : "", key)};
+    }),
+    ...rtList.map(s => {
+      const key = rtKey(s);
+      alertInfo[key] = {type: "Stemmer ikke med sanntid", line: (s.lines || []).map(l => l.code).join(", "), dep: s.summary || "", text: s.rtFlag.text};
+      return {g: "Stemmer ikke med sanntid", key, tier: 1, delay: 0,
+        html: `<span class="rti${sel(s.id)}" data-id="${esc(s.id)}" title="${esc(s.summary)}">${badges(s.lines, 2)}<b>${esc(s.rtFlag.short)}</b><span class="rtt">${esc(s.rtFlag.text.replace(/^[^:]+:\s*/, ""))}</span>${rlLink(s)}${seenTag(key)}${seenMap[key] ? "" : seeBtn(key)}</span>`};
+    }),
   ].sort((a, b) => a.tier - b.tier || b.delay - a.delay);
+  // Varsler noen har markert som sett, skjules for alle og vises samlet under «Sett»
+  const seenAlerts = alerts.filter(a => seenMap[a.key]);
+  const openAlerts = alerts.filter(a => !seenMap[a.key]);
   // Dempet: maks DAMP_MAX varsler til sammen, de viktigste først. Ingen kategori er skjermet.
-  const shownAlerts = damped ? alerts.slice(0, DAMP_MAX) : alerts;
-  const dampedN = alerts.length - shownAlerts.length;
+  const shownAlerts = damped ? openAlerts.slice(0, DAMP_MAX) : openAlerts;
+  const dampedN = openAlerts.length - shownAlerts.length;
   dampLabel(dampedN);
   const dampNote = dampedN ? `<span class="rthid"${work ? ' data-undamp title="Vis alle varsler"' : ""}>${dampedN} dempet${work ? " – vis alle" : ""}</span>` : "";
+  // Storskjerm: bare «✓ N sett». Arbeidsvisning: egen linje som kan foldes ut.
+  const seenNote = seenAlerts.length && !work ? `<span class="rthid">✓ ${seenAlerts.length} sett</span>` : "";
+  const notes = dampNote + seenNote;
+  const seenRow = seenAlerts.length && work
+    ? `<div class="rtrow seenrow"><span class="rth seenh" data-seenopen title="${seenOpen ? "Skjul" : "Vis"} varsler som er markert som sett">${seenOpen ? "▾" : "▸"} ✓ Sett (${seenAlerts.length})</span>` +
+      (seenOpen ? seenAlerts.map(a => a.html).join("") : "") + `</div>` : "";
   const ORDER = ["Stemmer ikke med sanntid", "Mangler avviksmelding", "Følg opp med operatør"];
   const items = ORDER.flatMap(g => shownAlerts.filter(a => a.g === g).map(a => [g, a.html]));
   const nextTrip = shownAlerts.filter(a => a.g === "nexttrip");
   const bar = document.getElementById("rtBar");
-  bar.style.display = items.length || (dampNote && !nextTrip.length) ? "" : "none";
-  document.body.classList.toggle("has-rt", items.length > 0 || nextTrip.length > 0 || !!dampNote);
+  bar.style.display = items.length || (notes && !nextTrip.length) ? "" : "none";
+  document.body.classList.toggle("has-rt", items.length > 0 || nextTrip.length > 0 || !!notes || !!seenRow);
   // Én linje per kategori. Storskjerm viser maks ROW_MAX varsler per linje («+N til»), Arbeidsvisning alle.
   const ROW_MAX = work ? Infinity : 3;
   const groups = [];
@@ -840,18 +878,22 @@ function renderViews() {
     if (!groups.length || groups[groups.length - 1].g !== g) groups.push({g, list: []});
     groups[groups.length - 1].list.push(html);
   }
-  // «N dempet» står sist i den nederste stripa som vises
+  // «N dempet» og «✓ N sett» står sist i den nederste stripa som vises
   bar.innerHTML = groups.map(({g, list}, i) =>
     `<div class="rtrow"><span class="rth${g === "Mangler avviksmelding" ? " acute" : ""}">⚠ ${g}</span>${list.slice(0, ROW_MAX).join("")}` +
     (list.length > ROW_MAX ? `<span class="rtmore">+${list.length - ROW_MAX} til</span>` : "") +
-    (i === groups.length - 1 && !nextTrip.length ? dampNote : "") +
-    `</div>`).join("") + (!groups.length && !nextTrip.length && dampNote ? `<div class="rtrow">${dampNote}</div>` : "");
+    (i === groups.length - 1 && !nextTrip.length ? notes : "") +
+    `</div>`).join("") + (!groups.length && !nextTrip.length && notes ? `<div class="rtrow">${notes}</div>` : "");
+  // «✓ Sett (N)»: egen stripe nederst, under både den røde og den lilla
+  const sb = document.getElementById("seenBar");
+  sb.style.display = seenRow ? "" : "none";
+  sb.innerHTML = seenRow;
   // Lilla boks: kjøretøy som trolig ikke rekker neste tur
   const nt = document.getElementById("ntBar");
   nt.style.display = nextTrip.length ? "" : "none";
   nt.innerHTML = nextTrip.length ? `<div class="rtrow"><span class="rth">⚠ Rekker trolig ikke neste tur</span>` +
     nextTrip.slice(0, ROW_MAX).map(a => a.html).join("") +
-    (nextTrip.length > ROW_MAX ? `<span class="rtmore">+${nextTrip.length - ROW_MAX} til</span>` : "") + dampNote + `</div>` : "";
+    (nextTrip.length > ROW_MAX ? `<span class="rtmore">+${nextTrip.length - ROW_MAX} til</span>` : "") + notes + `</div>` : "";
 
   const t = x => x ? Date.parse(x) : 0;
   const byCreatedDesc = (a, b) => t(b.created) - t(a.created);
@@ -1189,6 +1231,46 @@ function memberField(f, m, now) {
   return `<div class="mf"><span>${FIELD_LABEL[f]}</span><span>${esc(v || "–")}</span></div>`;
 }
 
+// ---- «Sett»: varsler som er vurdert (felles for alle brukere, lagres på serveren) ----
+// Nøkkel: "miss:<tur-id>" for avganger, "rt:<meldings-id>" for meldinger som ikke stemmer med sanntid.
+let seenMap = {};          // nøkkel -> {at, reason, reasonText, comment}
+let seenOpen = false;      // «Sett»-linja foldet ut (Arbeidsvisning)
+let alertInfo = {};        // nøkkel -> teksten på varselet (lagres sammen med markeringen)
+const seenDraft = {};      // nøkkel -> {reason, comment} mens man skriver
+const SEEN_REASONS = [["operator", "Snakket med operatør"], ["coming", "Melding kommer"], ["noneed", "Trenger ikke melding"], ["other", "Annet"]];
+const rtKey = s => "rt:" + (membersOf(s).find(m => m.rtFlag)?.id || s.id);
+async function seenPost(path, body) {
+  try {
+    const r = await fetch(path, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
+    const j = await r.json();
+    if (j.seen) seenMap = j.seen;
+    return !!j.ok;
+  } catch (e) { return false; }
+}
+async function markSeen(key, reason = "", comment = "") {
+  const ok = await seenPost("/api/seen", {key, reason, comment, info: alertInfo[key] || {}});
+  if (ok) delete seenDraft[key];
+  renderViews(); renderDrawer(); requestAnimationFrame(() => trimLists());
+}
+async function unmarkSeen(key) {
+  await seenPost("/api/unseen", {key});
+  renderViews(); renderDrawer(); requestAnimationFrame(() => trimLists());
+}
+// Boks i detaljpanelet: marker som sett med grunn og kommentar, eller vis markeringen og «Vis igjen»
+function seenBox(key) {
+  const v = seenMap[key];
+  if (v) return `<section class="box seebox"><h4>✓ Markert som sett</h4>
+      <p>${esc(v.reasonText || "Uten grunn")} · kl. ${hm(new Date(v.at))}</p>${v.comment ? `<p class="seecomment">«${esc(v.comment)}»</p>` : ""}
+      <p class="muted" style="font-size:12px">Varselet er skjult for alle og står under «Sett» i stripa.</p>
+      <button data-seeundo="${esc(key)}">Vis igjen</button></section>`;
+  const d = seenDraft[key] || {};
+  return `<section class="box seebox" data-seekey="${esc(key)}"><h4>Vurdert? Marker som sett</h4>
+      <div class="seereasons">${SEEN_REASONS.map(([k, l]) => `<button class="seereason${d.reason === k ? " on" : ""}" data-seereason="${k}">${l}</button>`).join("")}</div>
+      <textarea class="seetext" maxlength="200" rows="2" placeholder="Kort kommentar (valgfritt), f.eks. «Operatør setter inn ny buss»">${esc(d.comment || "")}</textarea>
+      <p class="muted" style="font-size:12px;margin:4px 0 8px">Synlig for alle brukere og lagres i statistikken. Ikke skriv navn eller personopplysninger.</p>
+      <button class="pri" data-seemark="${esc(key)}">✓ Marker som sett</button></section>`;
+}
+
 // ---------------------------------------------------------------- avganger som mangler avviksmelding
 function missText(m) {
   const dep = `kl. ${hm(new Date(m.dep))} fra ${m.from || "?"}`;
@@ -1234,6 +1316,12 @@ function renderInfoDrawer(el) {
         "<b>Ferdig kjørt:</b> avgangen har kjørt siste stopp, men meldingen er fortsatt aktiv.",
         "Forsinkelsen sammenlignes bare når avgangen har passert minst ett stopp. Før start er sanntid som regel bare rutetiden.",
       ])}
+      ${sec("✓ Markere varsler som sett", [
+        "Er et varsel vurdert, kan det markeres som <b>sett</b>: hold musa over varselet og klikk <b>✓</b>, eller åpne varselet og velg en grunn (Snakket med operatør, Melding kommer, Trenger ikke melding, Annet) og skriv eventuelt en kort kommentar.",
+        "Markeringen gjelder <b>for alle</b>: varselet forsvinner fra den røde og lilla stripa på alle skjermer, også Storskjerm (der står bare «✓ N sett»). I Arbeidsvisning ligger de under «✓ Sett (N)» nederst, under alle varsellinjene, med grunn og kommentar. Klikk for å vise dem.",
+        "Markeringen gjelder så lenge varselet finnes, også om det blir mer alvorlig. Angre med <b>Vis igjen</b> i detaljpanelet.",
+        "Kommentaren er synlig for alle og lagres i statistikken. Ikke skriv navn eller personopplysninger. Hvem som markerte lagres ikke.",
+      ])}
       ${sec("Dette fanges ikke opp – og verdt å vite", [
         "Forsinkelser <b>underveis</b>: når avgangen har startet, varsles den ikke lenger (bare «Stemmer ikke med sanntid» hvis den har en melding, og «Rekker trolig ikke neste tur»).",
         "Avganger som bare har en melding på <b>noen holdeplasser</b> på linjen (ikke alle), og ikke på avgangen, regnes som uten melding og kan derfor få varsel.",
@@ -1268,6 +1356,7 @@ function renderNextTripDrawer(el, m) {
     <div class="db" data-id="${esc(selectedId)}"><div class="cols">
       ${box("Hvorfor varsel", `<div class="rt"><div class="flag" style="background:var(--pu-chip);color:var(--pu-txt)">Følg opp med operatør: sett inn en annen buss, eller opprett avviksmelding for neste tur.</div></div>
         <p>${why}</p><p class="muted" style="margin-top:6px">Det finnes ingen avviksmelding på neste tur, og ingen aktiv melding på hele linjen.</p>`)}
+      ${seenBox(selectedId)}
       ${map ? box("", map) : ""}
       ${box(`Nåværende tur ${pv.line ? badge(pv.line) : ""}`, kvs([
         ["Mot", esc(pv.to || "?")], ["Kjøretøy", esc(m.vehicle || "?")],
@@ -1326,6 +1415,7 @@ function renderMissDrawer(el) {
     <div class="db" data-id="${esc(selectedId)}"><div class="cols">
       ${box("Hvorfor varsel", `<div class="rt"><div class="flag" style="${m.kind === "nexttrip" ? "background:var(--pu-chip);color:var(--pu-txt)" : m.level === "missing" ? "" : "background:var(--yl-bg);color:var(--yl-txt)"}">${esc(todo)}</div></div>
         <p>${esc(why)}</p><p class="muted" style="margin-top:6px">Det finnes ingen avviksmelding på avgangen, og ingen aktiv melding på hele linjen.</p>`)}
+      ${seenBox(selectedId)}
       ${box("Avgangen", `<div class="kv">${kv}</div>`)}
       ${m.rt ? (() => { MAP_W = Math.max(260, Math.floor(boxInnerWidth())); MAP_H = Math.round(Math.min(520, Math.max(230, MAP_W * 0.62)));
           const map = mapHtml([], m.rt.calls.map(c => [c[0], t(c[1]), c[7], c[8], false]), m.rt);
@@ -1500,6 +1590,7 @@ function renderDrawer() {
     </div>${close}</div>
     <div class="db" data-id="${esc(s.id)}"><div class="cols">
       ${s.connectBus ? `<div class="cbnote"><span class="cbt">API</span> Meldingen er trolig opprettet automatisk via API fra Connect Bus (den har ikke RuterLogg-nummer). Sjekk gjerne at den stemmer.</div>` : ""}
+      ${s.rtFlag ? seenBox(rtKey(s)) : ""}
       ${hasMap ? box("", mapHtml(s.coords || [], s.journeys?.[0]?.calls, (s.realtime || []).find(r => r.ref === s.journeys?.[0]?.ref))) : ""}
       ${(s.realtime || []).length ? box("Sanntid", s.realtime.map(rt => rtHtml(rt, (s.journeys || []).find(j => j.ref === rt.ref), s.realtime.length > 1)).join("")) : ""}
       ${texts.length ? `<section class="box">${texts.join("")}</section>` : ""}
@@ -1666,6 +1757,24 @@ document.addEventListener("click", e => {
   if (e.target.closest("#dClose")) { closeDrawer(); return; }
   const zb = e.target.closest("[data-zoom]");
   if (zb) { if (!zb.disabled) mapZoomBy(Number(zb.dataset.zoom)); return; }
+  const sb = e.target.closest("[data-see]");
+  if (sb) { markSeen(sb.dataset.see); return; }
+  if (e.target.closest("[data-seenopen]")) { seenOpen = !seenOpen; renderViews(); requestAnimationFrame(() => trimLists()); return; }
+  const sr = e.target.closest("[data-seereason]");
+  if (sr) {
+    const key = sr.closest("[data-seekey]").dataset.seekey, d = seenDraft[key] = seenDraft[key] || {};
+    d.reason = d.reason === sr.dataset.seereason ? "" : sr.dataset.seereason;
+    sr.parentElement.querySelectorAll("[data-seereason]").forEach(b => b.classList.toggle("on", b.dataset.seereason === d.reason));
+    return;
+  }
+  const sm = e.target.closest("[data-seemark]");
+  if (sm) {
+    const key = sm.dataset.seemark, d = seenDraft[key] || {};
+    markSeen(key, d.reason || "", sm.closest(".seebox").querySelector(".seetext")?.value || "");
+    return;
+  }
+  const su = e.target.closest("[data-seeundo]");
+  if (su) { unmarkSeen(su.dataset.seeundo); return; }
   if (e.target.closest("[data-feedback]")) {
     if (selectedId !== "feedback") track("feedback");
     if (selectedId !== "feedback") { fbPrev = selectedId === "info" ? null : selectedId; fbNote = null; }
@@ -1706,6 +1815,10 @@ document.addEventListener("click", e => {
   }
 });
 addEventListener("keydown", e => { if (e.key === "Escape") closeDrawer(); });
+document.addEventListener("input", e => {
+  const box = e.target.closest?.("[data-seekey]");
+  if (box && e.target.classList.contains("seetext")) (seenDraft[box.dataset.seekey] = seenDraft[box.dataset.seekey] || {}).comment = e.target.value;
+});
 document.addEventListener("change", e => { if (e.target.id === "fbWant") { fbWantShot = e.target.checked; fbNote = null; renderDrawer(); } });
 
 // Dra i venstre kant av detaljpanelet for å gjøre det bredere/smalere. Bredden huskes.
@@ -1766,11 +1879,11 @@ function track(src, api = false) {
 // RL-lenker: telles per sted (rad i et felt, rød stripe, detaljpanel). Også midtklikk og Ctrl+klikk (ny fane).
 function trackRl(a) {
   if (!work) return;
-  track(a.closest("#drawer") ? "rl_drawer" : a.closest("#rtBar") ? "rl_red" : "rl_list");
+  track(a.closest("#drawer") ? "rl_drawer" : a.closest("#rtBar, #seenBar") ? "rl_red" : "rl_list");
 }
 addEventListener("auxclick", e => { const a = e.target.closest?.("a.rl"); if (a && e.button === 1) trackRl(a); });
 function clickSource(el) {
-  if (el.closest("#rtBar")) return "red";
+  if (el.closest("#rtBar, #seenBar")) return "red";
   if (el.closest("#ntBar")) return "purple";
   if (el.closest(".pr[data-cat]")) return "punct";
   return {vNew: "new", vEnd: "end", vStart: "start", vWide: "wide", vNone: "none"}[el.closest(".list")?.id] || "top";
@@ -1783,9 +1896,11 @@ async function load() {
     const err = document.getElementById("error");
     if (j.error) { err.textContent = "Klarte ikke hente fra Entur – viser siste data"; err.style.display = "block"; }
     else err.style.display = "none";
+    if (j.seen) seenMap = j.seen;
     if (j.data) {
       data = j.data;
-      renderCards(); renderViews(); renderDrawer(); renderUpdated(); requestAnimationFrame(() => trimLists());
+      const typing = document.activeElement?.closest?.("#drawer .seebox");   // ikke tegn panelet på nytt mens man skriver en kommentar
+      renderCards(); renderViews(); if (!typing) renderDrawer(); renderUpdated(); requestAnimationFrame(() => trimLists());
     }
   } catch (e) {
     const err = document.getElementById("error");
