@@ -81,6 +81,9 @@
   .rtbar .rti.acute { background: var(--acute); color: #fff; font-weight: 600; }
   body.work .rtbar .rti.acute:hover { background: var(--acute-h); }
   body.work .rtbar .rtrow { flex-wrap: wrap; white-space: normal; row-gap: 6px; }
+  /* Varsler som brytes til neste linje, starter i samme kolonne som det første varselet: kategorien står alene til venstre */
+  body.work .rtbar .rtrow { padding-left: 280px; }
+  body.work .rtbar .rth { width: 270px; min-width: 270px; margin-left: -280px; }
   body.work .rtbar .rti { cursor: pointer; }
   body.work .rtbar .rti:hover { background: var(--red-chip-h); }
   body.work .rtbar .rti.sel { outline: 2px solid var(--red-txt); }
